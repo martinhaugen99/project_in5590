@@ -2020,6 +2020,16 @@ Option 3 (Martin):
 - **Manual reverse with the brush down** is not reliable at 60 % (Martin). `drive` takes any duty, so use more with the brush down.
 - **Flash and RAM:** 28,488 bytes (184 bytes left) and 924 bytes.
 - **Needs a flash and 3 `start` cycles with `stream on`:** each must end with `cycle,done`, both tracks must stop in the same stream line, and the robot must end about as far from the edge as before (about 135 mm from each track front, D034).
+- **Check results** (2026-11-28, flashed, three `start` cycles, `data/002-brush-overshoot/2026-11-28_72-start-cycles-d037.log`):
+  - **Passes:** all three ended with `cycle,done`. In each, both duties went from −60 to 0 in the same stream line.
+  - **Back-away:** left and right went back 99 and 100, 100 and 92, and 100 and 99 counts, in 0.6–0.8 s (about 1 s at 50 %). The end distance from the edge was not reported.
+  - **Counting (D036):** the counts stayed the same from the end of the approach to the start of the back-away.
+  - **Sensor restarts:** they came during the retract again in all three runs. In run 3, the left restarted at the very start of the retract (1007 raw).
+  - **A false table reading:** in run 1, just before it restarted, the right sensor read 65 mm with status 0 while past the edge, then 1023 mm. The tracks were locked by the retract, so it had no effect. It shows that a disturbed sensor can report table past the edge.
+  - **Actuator feedback spikes:** with the actuator still, the feedback read 40–47 raw. It read 66 raw once during the approach (run 1) and 65 once during the back-away (run 2).
+    - Above `ACT_BRUSH_BACK_MAX_RAW` (60), the brush interlock refuses the tracks, and each check reads the ADC again (`actuator::feedback_raw()`).
+    - If the control loop reads such a value, the approach ends with `interlock` and the cycle aborts. In the back-away, the reverse is refused, so the back-away ends early with `done`.
+    - Neither happened in these runs, so the loop's own reads stayed at 60 or below.
 
 ## Template
 
