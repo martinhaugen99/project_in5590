@@ -85,7 +85,7 @@ void finish(Outcome outcome, uint32_t now_ms) {
     } else if (outcome == Outcome::STOPPED) {
         face = Emotion::NEUTRAL;
     }
-    display::show_text(emotion::name(face));
+    display::show_face(face);
 }
 
 // The display draw in start() blocked the loop, so the readings are old. Waits for a reading
@@ -182,7 +182,7 @@ bool start(int8_t duty_percent, bool draw_result) {
         return false;
     }
     if (!safety::forward_allowed(Side::LEFT) || !safety::forward_allowed(Side::RIGHT)) {
-        Serial.println(F("refused: needs table, brush down (1270) and back, arm servo off"));
+        Serial.println(F("refused: needs table, brush 1270, act back"));
         return false;
     }
 
@@ -198,7 +198,7 @@ bool start(int8_t duty_percent, bool draw_result) {
     Serial.println(F("result,outcome,duty_pct,first_side,t_first_ms,t_total_ms,enc_l,enc_r"));
 
     // The tracks are still stopped, so the blocking draw is safe here.
-    display::show_text(emotion::name(Emotion::WORKING));
+    display::show_face(Emotion::WORKING);
     state_ = State::STARTING;
     start_ms_ = millis();
     return true;

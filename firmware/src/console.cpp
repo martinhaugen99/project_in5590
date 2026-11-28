@@ -23,15 +23,12 @@ uint32_t last_stream_ms_ = 0;
 // The AVR core has no Serial.printf, and string literals live in RAM unless they are wrapped
 // in F() or PROGMEM. The help text stays in flash.
 const char HELP[] PROGMEM =
-    "Step 4: `start` runs the dump cycle. Reverse only along the path driven.\n"
-    " stream on|off | en 0|1 | stop\n"
-    " start | approach [duty %]\n"
-    " drive L|R|B <duty %> <ms<=3000>\n"
-    " enc reset | tof\n"
-    " servo brush <500..2500 us>|off\n"
-    " servo bucket <750..2250 us>|off (arms)\n"
-    " act extend|retract <ms<=500>\n"
-    " face <text>\n";
+    " stream on|off | en 0|1 | stop | start\n"
+    " approach [duty] | enc reset | tof\n"
+    " drive L|R|B <duty> <ms>\n"
+    " servo brush|bucket <us>|off\n"
+    " act extend|retract <ms>\n"
+    " face 0-6: neutral working happy sad surprised scared angry\n";
 
 void print_help() {
     Serial.print(reinterpret_cast<const __FlashStringHelper*>(HELP));
@@ -150,7 +147,7 @@ bool run_active() {
 
 void warn_if_disabled() {
     if (!tracks::driver_enabled()) {
-        Serial.println(F("note: drivers are disabled, nothing moves until `en 1`"));
+        Serial.println(F("note: drivers off, `en 1`"));
     }
 }
 
@@ -197,28 +194,23 @@ void cmd_drive(const char* side_token, const char* duty_token, const char* ms_to
 }
 
 void cmd_servo(const char* name_token, const char* value_token) {
-    ServoId id;
-    if (equals(name_token, "brush")) {
-        id = ServoId::BRUSH;
-    } else if (equals(name_token, "bucket")) {
-        id = ServoId::BUCKET;
-    } else {
+    const bool brush = equals(name_token, "brush");
+    const bool off = equals(value_token, "off");
+    long pulse = 0;
+    if ((!brush && !equals(name_token, "bucket")) ||
+        (!off && (!parse_long(value_token, pulse) || pulse < 0 || pulse > 0xFFFF))) {
         Serial.println(F("usage: servo brush|bucket <us>|off"));
         return;
     }
     if (run_active()) {
         return;
     }
-    if (equals(value_token, "off")) {
+    const ServoId id = brush ? ServoId::BRUSH : ServoId::BUCKET;
+    if (off) {
         servos::release(id);
         Serial.print(F("servo "));
         Serial.print(name_token);
         Serial.println(F(" off"));
-        return;
-    }
-    long pulse = 0;
-    if (!parse_long(value_token, pulse) || pulse < 0 || pulse > 0xFFFF) {
-        Serial.println(F("usage: servo brush|bucket <us>|off"));
         return;
     }
     const uint16_t used = servos::set_pulse_us(id, static_cast<uint16_t>(pulse));
@@ -235,19 +227,13 @@ void cmd_servo(const char* name_token, const char* value_token) {
 
 void cmd_act(const char* motion_token, const char* ms_token) {
     long run_ms = 0;
-    actuator::Motion motion;
-    if (equals(motion_token, "extend")) {
-        motion = actuator::Motion::EXTEND;
-    } else if (equals(motion_token, "retract")) {
-        motion = actuator::Motion::RETRACT;
-    } else {
+    const bool extend = equals(motion_token, "extend");
+    if ((!extend && !equals(motion_token, "retract")) || !parse_long(ms_token, run_ms) ||
+        run_ms <= 0) {
         Serial.println(F("usage: act extend|retract <ms>"));
         return;
     }
-    if (!parse_long(ms_token, run_ms) || run_ms <= 0) {
-        Serial.println(F("usage: act extend|retract <ms>"));
-        return;
-    }
+    const actuator::Motion motion = extend ? actuator::Motion::EXTEND : actuator::Motion::RETRACT;
     if (run_active()) {
         return;
     }
@@ -263,7 +249,7 @@ void cmd_act(const char* motion_token, const char* ms_token) {
     Serial.print(used_ms);
     Serial.print(F(" ms, feedback before "));
     Serial.print(before);
-    Serial.println(F(" raw (`stream on` shows the move)"));
+    Serial.println(F(" raw"));
     warn_if_disabled();
 }
 
@@ -294,7 +280,7 @@ void run_command(char* line) {
         tracks::stop();
         actuator::stop();
         tracks::set_driver_enable(false);
-        Serial.println(F("stopped, drivers off (servos keep their pulses, use `servo ... off`)"));
+        Serial.println(F("stopped, drivers off, servos on"));
     } else if (equals(command, "start")) {
         // The start trigger: the robot has no buttons (D031). It runs the dump cycle (D034).
         dump_cycle::start();
@@ -318,10 +304,14 @@ void run_command(char* line) {
     } else if (equals(command, "act")) {
         cmd_act(arg1, arg2);
     } else if (equals(command, "face")) {
-        if (arg1 != nullptr) {
-            display::show_text(arg1);
-        } else {
-            Serial.println(F("usage: face <text>"));
+        // The number is the order of Emotion (emotion.h, D039). The draw blocks the loop, so a
+        // cycle or an approach would be stopped by the motor watchdog. A manual `drive` is not
+        // refused: the watchdog test of the test ladder (README.md) relies on it.
+        long state = 0;
+        if (!parse_long(arg1, state) || state < 0 || state > static_cast<long>(Emotion::ANGRY)) {
+            Serial.println(F("usage: face 0-6"));
+        } else if (!run_active()) {
+            display::show_face(static_cast<Emotion>(state));
         }
     } else {
         Serial.print(F("unknown command: "));
@@ -336,8 +326,7 @@ namespace console {
 
 void begin() {
     Serial.println();
-    Serial.println(F("M.A.T.S firmware, step 4: dump cycle (Arduino Leonardo)"));
-    Serial.println(F("Edge gate on: a track drives forward only while its sensor sees the table."));
+    Serial.println(F("M.A.T.S step 4: dump cycle"));
     print_help();
 }
 

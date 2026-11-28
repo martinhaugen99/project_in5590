@@ -14,7 +14,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D006 | 2026-10-22 | Drive: DC gearmotors with encoders, L293D driver chips, printed TPU tracks | Accepted; encoder coupling superseded by D018 |
 | D007 | 2026-10-22 | Edge sensing: two time-of-flight sensors, one ahead of each track | Accepted |
 | D008 | 2026-10-22 | Dump mechanism: servo-driven arms and a linear actuator | Accepted; bucket-arm gears superseded by D019, bucket-arm servo by D028, bucket by D030 |
-| D009 | 2026-10-22 | Display and the seven states | Accepted; IMU trigger for Surprised superseded by D020, Happy and Sad triggers by D030; display rotated in D031 |
+| D009 | 2026-10-22 | Display and the seven states | Accepted; IMU trigger for Surprised superseded by D020, Happy and Sad triggers by D030; display rotated in D031; static character faces instead of animations by D039 |
 | D010 | 2026-10-22 | IMU: SparkFun OpenLog Artemis | Superseded by D020 (IMU dropped for the demo) |
 | D011 | 2026-10-24 | CAD files in Git LFS with file locks | Accepted |
 | D012 | 2026-10-24 | CAD: module owners and a table of shared dimensions | Accepted |
@@ -44,6 +44,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D036 | 2026-11-28 | Encoder edges count only while a track has a command | Accepted |
 | D037 | 2026-11-28 | Back-away: both tracks stop together, reverse at 60 % | Accepted |
 | D038 | 2026-11-28 | Brush-back limit raised from 60 to 100 raw | Accepted |
+| D039 | 2026-11-28 | Faces drawn as large characters of the built-in font, one color per state | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -352,7 +353,7 @@ For the bucket arms:
 ## D009: Display and the seven states
 
 - **Date:** 2026-10-22
-- **Status:** Accepted; the IMU trigger for Surprised is superseded by D020 (IMU dropped), and the triggers for Happy and Sad by D030 (no bucket)
+- **Status:** Accepted; the IMU trigger for Surprised is superseded by D020 (IMU dropped), and the triggers for Happy and Sad by D030 (no bucket). The states are drawn as static character faces instead of animations since D039
 - **Decided by:** Martin and Yuki
 
 ### Context
@@ -2072,6 +2073,67 @@ Option 2: `ACT_BRUSH_BACK_MAX_RAW = 100`.
   - **Feedback:** at most 51 raw while the tracks drove, and 39–43 raw at rest.
   - **Back-away:** left 100 and right 99 counts, both stopping in the same line.
   - **Sensor restarts:** both sensors restarted at the start of the retract (1000 raw), and recovered before the back-away.
+
+## D039: Faces drawn as large characters of the built-in font, one color per state
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The Must:** at least seven states that people can tell apart, on the face alone, since the arms are removed (D032). D009 planned animations.
+- **The display so far:** it showed the name of the state as text (`emotion::name()`).
+- **Flash:** 182 bytes free (D038). Measured on a copy of the firmware, 2026-11-28:
+
+| Version | Flash used |
+|---|---|
+| Text names, as before | 28,490 bytes |
+| No text drawing at all | 28,304 bytes: only 186 bytes saved |
+| Faces from circles, triangles and lines | 30,380 bytes: 1,708 bytes over |
+| Faces from large characters | 28,878 bytes: 206 bytes over |
+
+- **Why the font stays:** `Adafruit_GFX::write()` is virtual (through `Print`), so the linker keeps it, `drawChar()` and the 1,280-byte font even when nothing draws text.
+
+### Options
+
+1. Faces from shapes (circles, triangles, lines), with about 1.9 KB of console text and diagnostics cut.
+2. Faces from large characters of the font that is already linked, with one color per state.
+
+### Choice
+
+Option 2 (Martin):
+- **Drawing:** `display::show_face(Emotion)` draws two eyes (three characters) and a mouth (one character) at text size 12, centered on the 320 × 240 canvas, in the color of the state. The table is `FACES` in `firmware/src/display.cpp`.
+- **The frown** is CP437 glyph 0xEF, an arch, so `begin()` sets `cp437(true)`.
+- **Static faces:** no animations.
+- **Console:** `face 0-6` replaces `face <text>`. The number is the order of `Emotion`. It is refused while a cycle or an approach runs, but not during a manual `drive`, because the watchdog test of the test ladder draws during `drive` on purpose.
+- **Flash for it:** the help text and seven long console messages are shorter, and the two `usage` lines of `servo` and `act` are each printed from one place. The stream and `result` formats are unchanged. `emotion::name()` is removed.
+
+| Command | State | Eyes | Mouth | Color | Shown by the firmware |
+|---|---|---|---|---|---|
+| `face 0` | Neutral | `O O` | `-` | white | after `stop`, `en 0` or the watchdog during a cycle or an approach |
+| `face 1` | Working | `= =` | `o` | green | from the start of an approach, also inside a cycle |
+| `face 2` | Happy | `^ ^` | `U` | yellow | at `cycle,done`, or `result,done` of a plain `approach` |
+| `face 3` | Sad | `T T` | `∩` (0xEF) | light blue (90, 160, 255) | when a cycle fails (`cycle,aborted`) |
+| `face 4` | Surprised | `O O` | `O` | orange | only with `face 4` |
+| `face 5` | Scared | `> <` | `~` | magenta | when a plain `approach` ends without `done` |
+| `face 6` | Angry | `\ /` | `∩` (0xEF) | red | only with `face 6` |
+
+The boot screen still shows "M.A.T.S" as text. `README.md` shows how each face looks.
+
+### Reasons
+
+- **It fits:** 28,268 bytes of flash (404 left) and 862 bytes of RAM, without losing the diagnostics needed on demo day (`tof`, `stream`, the fault lines).
+- **Two cues per state:** a shape and a color. Pairs that share a feature differ in the other: Neutral and Surprised share the eyes, and Sad and Angry share the mouth.
+- **Fast to change:** each face is one row of the table.
+- **Light blue for Sad:** the library's blue (0, 0, 255) is dark on a black screen.
+
+### Consequences
+
+- **Surprised and Angry** have no trigger in the firmware. On demo day they are shown with `face 4` and `face 6`. The event reactions stay a Should.
+- **Recognition test (D009):** not done. `face 0-6` in a random order can be used for it.
+- **Needs a flash and a check on the robot:** `face 0` to `face 6` must each be readable in the head, and one `start` cycle must show Working, then Happy. If a face looks wrong, only its row in `FACES` changes.
+- **D009:** the animations are superseded for the demo.
 
 ## Template
 

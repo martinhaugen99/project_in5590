@@ -96,7 +96,7 @@ void loop() {
         last_tick_ms_ = now_ms;
         if (safety::take_watchdog_trip()) {
             // The interrupt has already pulled MOTOR_ENABLE low. Make the modules match.
-            Serial.println(F("watchdog: loop stalled, drivers off (`en 1` to go on)"));
+            Serial.println(F("watchdog: loop stalled, drivers off"));
             edge_approach::abort();
             tracks::stop();
             actuator::stop();

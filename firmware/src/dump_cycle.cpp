@@ -44,7 +44,7 @@ void finish(bool done, bool stopped) {
     } else if (stopped) {
         face = Emotion::NEUTRAL;
     }
-    display::show_text(emotion::name(face));
+    display::show_face(face);
 }
 
 // Moves the actuator toward `target_raw` with a lease, like the tracks in the edge approach.
