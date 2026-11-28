@@ -152,7 +152,7 @@ Do these in order, with the tracks off the ground and a hand near the cut-off sw
 
    **Dump cycle, first runs (2026-11-28, D034):** three cycles ended with `cycle,done`. The push took the brush just past the edge on most runs. After the back-away of 100 counts, each track front was about 135 mm from the edge. The brush settle time of 500 ms worked.
 
-   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. Replace the sensor cables, then repeat the check. The arm limits (experiment 003) are cancelled (D032).
+   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. The arm limits (experiment 003) are cancelled (D032).
 
 ### Edge approach test ladder (step 2)
 

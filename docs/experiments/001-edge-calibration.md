@@ -125,6 +125,12 @@ With the brush up past the edge, the right readings jump between two groups, abo
 
 The 511 mm readings (0x1FF) and the status 6 lines with normal distances look like corrupted transfers on the bus rather than real readings, since the robot stood still on the table. Martin plans to replace the sensor cables, which fault when they are moved.
 
+**Run 5 (2026-11-28): the same spot check after new sensor cables**, `stream on` for 17.5 s. File: `2026-11-28_A1-table-brush-1270-new-cables.csv`.
+
+| Brush | Position | Lines | `tof_l_mm` min–max (mean, sd) | `tof_r_mm` min–max (mean, sd) | Lines with no table |
+|---|---|---|---|---|---|
+| Down (1270 µs) | On the table | 176 | 66–71 (68.6, 1.1) | 60–66 (63.3, 1.1) | 0, and every status is 0 |
+
 ### Part B
 
 2026-11-27, brush down (`servo brush 1500`), spare sensor on the right, catch below the edge. File: `2026-11-27_B-approach.csv` (all fields of each `result` line, plus the ruler values). A negative brush value means the brush stopped before the edge.
@@ -171,6 +177,9 @@ Run 3 is the basis. Runs 1 and 2 stay as history: the right sensor sat loose in 
   - The left reads up to 72 mm on the table, so its margin to 75 mm is only 3 mm (8 mm in run 3).
   - The right gave 4 false "no table" lines out of 148 while standing still. In an approach, one such reading stops that track for good, so the robot turns about it and ends at an angle. That is safe, but it spoils a demo run.
   - Since D034, forward needs the brush down, so the brush-up readings no longer limit the threshold. A higher threshold would give the left more margin on the table, and the past-the-edge readings (597 mm or more) leave plenty of room. It would need a decision and a re-check of the 72 % stop.
+- **Run 5 (new sensor cables, 2026-11-28):**
+  - No false "no table" lines and no status other than 0 in 176 lines, so the new cables fixed the faults of run 4.
+  - The left still reads up to 71 mm, a margin of 4 mm to 75 mm. Its mean rose from 64.8 mm (run 3, brush at 1500 µs) to 68.6 mm, likely because the brush at 1270 µs tilts the bracket. The right is unchanged (mean 63.3 mm).
 
 | Item | Value | Pass |
 |---|---|---|
