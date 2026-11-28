@@ -6,6 +6,7 @@
 #include "actuator.h"
 #include "config.h"
 #include "display.h"
+#include "dump_cycle.h"
 #include "edge_approach.h"
 #include "edge_sensors.h"
 #include "safety.h"
@@ -22,7 +23,7 @@ uint32_t last_stream_ms_ = 0;
 // The AVR core has no Serial.printf, and string literals live in RAM unless they are wrapped
 // in F() or PROGMEM. The help text stays in flash.
 const char HELP[] PROGMEM =
-    "Step 2: edge gate on, reverse refused.\n"
+    "Step 4: `start` runs the dump cycle. Reverse only along the path driven.\n"
     " stream on|off | en 0|1 | stop\n"
     " start | approach [duty %]\n"
     " drive L|R|B <duty %> <ms<=3000>\n"
@@ -138,6 +139,15 @@ void print_stream_line(uint32_t now_ms) {
     Serial.println(static_cast<int>(edge_approach::state()));
 }
 
+// True, with a message, while the edge approach or the dump cycle runs.
+bool run_active() {
+    if (edge_approach::active() || dump_cycle::active()) {
+        Serial.println(F("refused: a run is active, `stop` first"));
+        return true;
+    }
+    return false;
+}
+
 void warn_if_disabled() {
     if (!tracks::driver_enabled()) {
         Serial.println(F("note: drivers are disabled, nothing moves until `en 1`"));
@@ -155,8 +165,7 @@ void cmd_drive(const char* side_token, const char* duty_token, const char* ms_to
         Serial.println(F("usage: drive L|R|B <duty -100..100> <ms>"));
         return;
     }
-    if (edge_approach::active()) {
-        Serial.println(F("refused: approach running, `stop` first"));
+    if (run_active()) {
         return;
     }
     const int8_t duty = static_cast<int8_t>(duty_percent);
@@ -173,7 +182,7 @@ void cmd_drive(const char* side_token, const char* duty_token, const char* ms_to
     if (refused) {
         // With `B`, one side may have been taken. Stop both, so nothing drives half a command.
         tracks::stop();
-        Serial.println(duty < 0 ? F("refused: reverse is off in step 2")
+        Serial.println(duty < 0 ? F("refused: reverse only back along the path driven")
                                 : F("refused: edge gate or interlock, see `tof`"));
         return;
     }
@@ -195,6 +204,9 @@ void cmd_servo(const char* name_token, const char* value_token) {
         id = ServoId::BUCKET;
     } else {
         Serial.println(F("usage: servo brush|bucket <us>|off"));
+        return;
+    }
+    if (run_active()) {
         return;
     }
     if (equals(value_token, "off")) {
@@ -236,6 +248,9 @@ void cmd_act(const char* motion_token, const char* ms_token) {
         Serial.println(F("usage: act extend|retract <ms>"));
         return;
     }
+    if (run_active()) {
+        return;
+    }
     const uint16_t before = actuator::feedback_raw();
     const uint32_t used_ms = actuator::jog(motion, static_cast<uint32_t>(run_ms));
     if (used_ms == 0) {
@@ -274,20 +289,20 @@ void run_command(char* line) {
         Serial.print(F("drivers "));
         Serial.println(on ? F("ON") : F("off"));
     } else if (equals(command, "stop")) {
+        dump_cycle::abort();
         edge_approach::abort();
         tracks::stop();
         actuator::stop();
         tracks::set_driver_enable(false);
         Serial.println(F("stopped, drivers off (servos keep their pulses, use `servo ... off`)"));
     } else if (equals(command, "start")) {
-        // The start trigger: the robot has no buttons (D031). Until the dump cycle is written, it
-        // runs the edge approach at the default duty.
-        edge_approach::start(config::APPROACH_DEFAULT_DUTY_PCT);
+        // The start trigger: the robot has no buttons (D031). It runs the dump cycle (D034).
+        dump_cycle::start();
     } else if (equals(command, "approach")) {
         long duty = config::APPROACH_DEFAULT_DUTY_PCT;
         if (arg1 != nullptr && !parse_long(arg1, duty)) {
             Serial.println(F("usage: approach [duty %]"));
-        } else {
+        } else if (!run_active()) {
             // Out-of-range values become 0, which start() refuses with the valid range.
             edge_approach::start(duty >= 1 && duty <= 100 ? static_cast<int8_t>(duty) : 0);
         }
@@ -321,7 +336,7 @@ namespace console {
 
 void begin() {
     Serial.println();
-    Serial.println(F("M.A.T.S firmware, step 2: edge approach (Arduino Leonardo)"));
+    Serial.println(F("M.A.T.S firmware, step 4: dump cycle (Arduino Leonardo)"));
     Serial.println(F("Edge gate on: a track drives forward only while its sensor sees the table."));
     print_help();
 }

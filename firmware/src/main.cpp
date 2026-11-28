@@ -1,12 +1,13 @@
-// M.A.T.S firmware for the Arduino Leonardo, step 2: edge gate and edge approach (D013, D020,
-// D023). A serial console tests each part and starts the edge approach for the optimization
-// task (D022). The rest of the dump cycle comes later.
+// M.A.T.S firmware for the Arduino Leonardo (D013, D020). Step 2 added the edge gate and the
+// edge approach (D023), and step 4 the dump cycle (D034), started with `start`. A serial console
+// tests each part and runs the experiments (D025, D033).
 #include <Arduino.h>
 
 #include "actuator.h"
 #include "config.h"
 #include "console.h"
 #include "display.h"
+#include "dump_cycle.h"
 #include "edge_approach.h"
 #include "edge_sensors.h"
 #include "pins.h"
@@ -88,9 +89,9 @@ void setup() {
 
 void loop() {
     const uint32_t now_ms = millis();
-    // Control tick (D023). The order matters: fresh sensor data first, then the edge approach,
-    // then the edge gate and the timers in the low level, so the edge check runs before a
-    // track command takes effect.
+    // Control tick (D023). The order matters: fresh sensor data first, then the edge approach and
+    // the dump cycle, then the edge gate and the timers in the low level, so the edge check runs
+    // before a track command takes effect.
     if (now_ms - last_tick_ms_ >= config::LOOP_PERIOD_MS) {
         last_tick_ms_ = now_ms;
         if (safety::take_watchdog_trip()) {
@@ -109,6 +110,7 @@ void loop() {
         report_sensor(Side::LEFT);
         report_sensor(Side::RIGHT);
         edge_approach::update(now_ms);
+        dump_cycle::update(now_ms);  // after the approach, so it sees the end of the run
         tracks::update(now_ms);
         actuator::update(now_ms);
         safety::kick_watchdog();

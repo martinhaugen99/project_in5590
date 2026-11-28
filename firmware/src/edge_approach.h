@@ -20,14 +20,17 @@ enum class State : uint8_t {
 // Starts a run at `duty_percent`. Refused, with the reason on the console, when a run is active,
 // the duty is outside 1..config::TRACK_MAX_DUTY_PCT, the drivers are off, a track is moving
 // (D024), or a track may not drive forward. Draws "Working" before the tracks start, which
-// blocks for at least 154 ms (display.h). Resets the encoder counts.
-bool start(int8_t duty_percent);
+// blocks for at least 154 ms (display.h). Resets the encoder counts when the tracks start. With
+// `draw_result` false, the end of the run draws nothing, so the caller (the dump cycle) draws
+// the state.
+bool start(int8_t duty_percent, bool draw_result = true);
 
 // Stops both tracks and ends an active run as stopped. Does nothing when no run is active.
 void abort();
 
 // Runs the approach. Call in every loop tick, after edge_sensors::update() and before
-// tracks::update(). At the end of a run it prints one CSV result line and draws the state.
+// tracks::update(). At the end of a run it prints one CSV result line and draws the state,
+// unless start() was called with `draw_result` false.
 void update(uint32_t now_ms);
 
 bool active();

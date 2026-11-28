@@ -15,14 +15,17 @@ bool sensor_live(Side side);
 // config::EDGE_TABLE_MAX_MM. Every other case counts as "no table".
 bool sees_table(Side side);
 
-// True when the track may drive forward: its sensor sees the table, the arm servo (BUCKET) gets
-// no pulses and the actuator is still. The arm part stays until experiment 003 has measured the
-// arm limits (D031).
+// True when the track may drive forward: its sensor sees the table, the brush servo is at
+// config::BRUSH_DOWN_US (with the brush up, the right sensor cannot tell the table from the edge,
+// experiment 001), the arm servo (BUCKET) gets no pulses (D031), the actuator is still, and the
+// brush is back: the actuator feedback is at most config::ACT_BRUSH_BACK_MAX_RAW (D034).
 bool forward_allowed(Side side);
 
-// The robot may reverse only along the path it has just driven (CLAUDE.md). That needs the
-// back-away step, which is not written yet, so step 2 refuses every reverse command.
-constexpr bool REVERSE_ALLOWED = false;
+// True when the track may reverse: its encoder count is above 0, and the same interlocks as
+// forward hold, except the brush position and the edge sensor (there are no rear sensors). The
+// edge approach resets the counts when it starts driving, so the robot reverses only along the
+// path it has just driven, and never farther than the encoders measured (CLAUDE.md, D034).
+bool reverse_allowed(Side side);
 
 // True when the arm servo (BUCKET) may get pulses: both tracks are stopped. The arms carry no
 // bucket, so the edge sensors are not checked (D030, D031). The name stays (D030).

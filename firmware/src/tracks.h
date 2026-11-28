@@ -19,7 +19,7 @@ bool driver_enabled();
 // Runs one track at `duty_percent` (positive is forward) and stops it after `run_ms`. The duty
 // is capped at +-config::TRACK_MAX_DUTY_PCT and the run time at config::TRACK_MAX_RUN_MS.
 // Forward is refused while safety::forward_allowed() is false, and reverse while
-// safety::REVERSE_ALLOWED is false. A refused command stops the track and returns 0; check
+// safety::reverse_allowed() is false. A refused command stops the track and returns 0; check
 // duty() to see whether it was taken. Returns the run time that is used. Integer percent keeps
 // float math out of the firmware, which saves about 1.5 KB of flash.
 uint32_t run(Side side, int8_t duty_percent, uint32_t run_ms);

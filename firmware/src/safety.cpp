@@ -12,6 +12,13 @@ bool tracks_stopped() {
     return tracks::duty(Side::LEFT) == 0 && tracks::duty(Side::RIGHT) == 0;
 }
 
+// Interlocks for both directions: the arm servo gets no pulses (D031), the actuator is still,
+// and the brush is pulled back (D034).
+bool tracks_may_move() {
+    return servos::pulse_us(ServoId::BUCKET) == 0 && actuator::motion() == actuator::Motion::STOP &&
+           actuator::feedback_raw() <= config::ACT_BRUSH_BACK_MAX_RAW;
+}
+
 // Shared with the interrupt. Each is one byte, so a read or a write cannot be split on the AVR.
 volatile uint8_t ms_since_kick_ = 0;
 volatile bool armed_ = false;
@@ -55,8 +62,12 @@ bool sees_table(Side side) {
 }
 
 bool forward_allowed(Side side) {
-    return sees_table(side) && servos::pulse_us(ServoId::BUCKET) == 0 &&
-           actuator::motion() == actuator::Motion::STOP;
+    return sees_table(side) && servos::pulse_us(ServoId::BRUSH) == config::BRUSH_DOWN_US &&
+           tracks_may_move();
+}
+
+bool reverse_allowed(Side side) {
+    return tracks::counts(side) > 0 && tracks_may_move();
 }
 
 bool bucket_may_move() {

@@ -42,7 +42,7 @@ bool allowed(Side side, int8_t duty_percent) {
     if (duty_percent > 0) {
         return safety::forward_allowed(side);
     }
-    return duty_percent == 0 || safety::REVERSE_ALLOWED;
+    return duty_percent == 0 || safety::reverse_allowed(side);
 }
 
 // Only IN1 has PWM (D020). With the enable pin high (L293D datasheet, Table 3):

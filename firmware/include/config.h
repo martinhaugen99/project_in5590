@@ -1,6 +1,7 @@
 // Named constants for the firmware. Each value states its source: a datasheet, the installed
 // core or library, a measurement on the robot, or a chosen limit. The step 2 values are
-// explained in D023 and are to be checked in docs/experiments/001-edge-calibration.md.
+// explained in D023 and checked in docs/experiments/001-edge-calibration.md, and the dump cycle
+// values in D034.
 #pragma once
 
 #include <Arduino.h>
@@ -106,9 +107,10 @@ constexpr uint32_t EDGE_STALE_MS = 3 * TOF_TIMING_BUDGET_MS;
 // 70-75 mm in front of the tracks at 70 % (2026-11-27). Experiment 002 tests 80, 90 and 100 % in
 // that order, and stops raising the duty once a track gap falls below 30 mm.
 constexpr int8_t TRACK_MAX_DUTY_PCT = 100;
-// Default duty of `approach`: the slowest duty that moved the robot reliably on the table with
-// the brush down (measured on 2026-11-22).
-constexpr int8_t APPROACH_DEFAULT_DUTY_PCT = 50;
+// Default duty of `start` and of `approach` without a duty: 72 %, chosen in experiment 002 (D033).
+// The brush stopped at a mean of 17 mm before the edge (range 13-21 mm), and the track gaps
+// stayed at 60 mm or more. The slowest duty that moves the robot reliably is 50 % (2026-11-22).
+constexpr int8_t APPROACH_DEFAULT_DUTY_PCT = 72;
 // The edge approach renews each track command with this run time in every tick, so a track
 // stops by itself when the approach stops renewing it. Chosen: 10 ticks.
 constexpr uint32_t TRACK_LEASE_MS = 50;
@@ -119,5 +121,48 @@ constexpr uint32_t SQUARE_MAX_MS = 3000;
 // Motor watchdog (D024): Timer0 cycles (1.024 ms each) without a kick before the interrupt turns
 // the drivers off. Chosen: 10 control ticks, about 51 ms.
 constexpr uint8_t WATCHDOG_MS = 50;
+
+// --- Step 4: dump cycle (D034) -----------------------------------------------------------------
+// Brush servo pulses, measured on 2026-11-28 after the brush was moved on the servo horn: the
+// brush rests on the table at 1270 us and is clear of it at 1450 us. Forward driving needs the
+// brush at BRUSH_DOWN_US (safety::forward_allowed()).
+constexpr uint16_t BRUSH_DOWN_US = 1270;
+constexpr uint16_t BRUSH_UP_US = 1450;
+static_assert(BRUSH_DOWN_US >= BRUSH_SERVO_MIN_US && BRUSH_UP_US <= BRUSH_SERVO_MAX_US,
+              "brush pulses outside the servo range");
+// Wait after a brush command before the next step. Chosen: the SER0006 speed is not measured.
+constexpr uint32_t BRUSH_SETTLE_MS = 500;
+// Actuator feedback (raw ADC) at the ends, measured on 2026-11-28: 29 fully retracted and 1023
+// fully extended. Jogs of 300 ms moved it about 150 raw each, so a full stroke takes about 2.1 s,
+// about 10 mm/s over the 20 mm stroke (PQ12 datasheet).
+constexpr uint16_t ACT_RETRACTED_RAW = 29;
+constexpr uint16_t ACT_EXTENDED_RAW = 1023;
+// The push stops at this reading, about 0.5 mm before the end (about 50 raw per mm), so the
+// actuator does not drive into its end stop: the PQ12-P has no limit switches. Chosen.
+constexpr uint16_t ACT_PUSH_STOP_RAW = 1000;
+// The retract stops at this reading. The tracks stay locked while the feedback is above
+// ACT_BRUSH_BACK_MAX_RAW, the brush interlock (safety.h). Chosen: about 0.4 and 0.6 mm from the
+// retracted end.
+constexpr uint16_t ACT_RETRACT_STOP_RAW = 50;
+constexpr uint16_t ACT_BRUSH_BACK_MAX_RAW = 60;
+static_assert(ACT_RETRACTED_RAW < ACT_RETRACT_STOP_RAW &&
+                  ACT_RETRACT_STOP_RAW < ACT_BRUSH_BACK_MAX_RAW &&
+                  ACT_BRUSH_BACK_MAX_RAW < ACT_PUSH_STOP_RAW &&
+                  ACT_PUSH_STOP_RAW < ACT_EXTENDED_RAW,
+              "actuator limits out of order");
+// The cycle renews each actuator command with this run time in every tick, so the actuator stops
+// by itself when the cycle stops renewing it. Chosen: 10 ticks, like TRACK_LEASE_MS.
+constexpr uint32_t ACT_LEASE_MS = 50;
+// Longest push or retract. Chosen: the measured full stroke takes about 2.1 s.
+constexpr uint32_t ACT_MOVE_MAX_MS = 3000;
+// How long the brush stays pushed out over the edge. Chosen, for the demo.
+constexpr uint32_t PUSH_HOLD_MS = 1000;
+// Back away: both tracks reverse at this duty until each has gone back this many encoder counts,
+// and never past the start of the approach (safety::reverse_allowed()). Chosen: an approach from
+// the start mark took about 220 counts per track (experiments 001 and 002), and 50 % is the
+// slowest duty that moves the robot reliably (2026-11-22).
+constexpr int8_t BACK_AWAY_DUTY_PCT = 50;
+constexpr int32_t BACK_AWAY_COUNTS = 100;
+constexpr uint32_t BACK_AWAY_MAX_MS = 3000;
 
 }  // namespace config

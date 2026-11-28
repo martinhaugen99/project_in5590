@@ -18,6 +18,7 @@ constexpr char SIDE_NAMES[2] = {'L', 'R'};
 
 State state_ = State::IDLE;
 int8_t duty_ = 0;
+bool draw_result_ = true;  // false when the dump cycle runs the approach and draws the state
 bool stopped_[2] = {false, false};
 char first_side_ = '-';  // 'L', 'R', 'B' (both in the same tick) or '-' (none yet)
 uint32_t start_ms_ = 0;  // STARTING: end of the display draw. Later: start of the tracks
@@ -74,6 +75,9 @@ void finish(Outcome outcome, uint32_t now_ms) {
     Serial.print(',');
     Serial.println(tracks::counts(Side::RIGHT));
 
+    if (!draw_result_) {
+        return;
+    }
     // Draw only now that the tracks have stopped: drawing blocks the loop (display.h).
     Emotion face = Emotion::SCARED;
     if (outcome == Outcome::DONE) {
@@ -157,7 +161,7 @@ void update_driving(uint32_t now_ms) {
 
 namespace edge_approach {
 
-bool start(int8_t duty_percent) {
+bool start(int8_t duty_percent, bool draw_result) {
     if (active()) {
         Serial.println(F("refused: a run is active, `stop` first"));
         return false;
@@ -178,12 +182,12 @@ bool start(int8_t duty_percent) {
         return false;
     }
     if (!safety::forward_allowed(Side::LEFT) || !safety::forward_allowed(Side::RIGHT)) {
-        Serial.println(
-            F("refused: both sensors must see the table, arm servo off, actuator still"));
+        Serial.println(F("refused: needs table, brush down (1270) and back, arm servo off"));
         return false;
     }
 
     duty_ = duty_percent;
+    draw_result_ = draw_result;
     stopped_[0] = false;
     stopped_[1] = false;
     first_side_ = '-';
