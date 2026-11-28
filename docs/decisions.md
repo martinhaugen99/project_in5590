@@ -2067,6 +2067,11 @@ Option 2: `ACT_BRUSH_BACK_MAX_RAW = 100`.
 - **The retract still stops at 50 raw,** and the order check in `config.h` still holds.
 - **Bench procedures:** `act_raw` must be at most 100 before forward driving (`README.md`, test ladder).
 - **Needs a flash and one `start` cycle** that ends with `cycle,done`.
+- **Check result** (2026-11-28, flashed, `data/002-brush-overshoot/2026-11-28_72-start-cycle-d038.log`):
+  - **Passes:** the cycle ended with `cycle,done`.
+  - **Feedback:** at most 51 raw while the tracks drove, and 39–43 raw at rest.
+  - **Back-away:** left 100 and right 99 counts, both stopping in the same line.
+  - **Sensor restarts:** both sensors restarted at the start of the retract (1000 raw), and recovered before the back-away.
 
 ## Template
 
