@@ -98,10 +98,10 @@ constexpr uint32_t TOF_POLL_PERIOD_MS = 5;
 // match TOF_POLL_PERIOD_MS.
 constexpr uint32_t LOOP_PERIOD_MS = 5;
 // A sensor sees the table when its distance is at most this value with range status 0.
-// Raised from 75 to 100 mm in D035. Experiment 001 with the brush down: at most 71 mm (left) and
-// 66 mm (right) on the table (run 5, brush at 1270 us), and at least 597 mm past the edge (run 3,
-// brush at 1500 us). The brush-up readings do not limit it, since forward needs the brush down
-// (D034). Anything in view less than about 30 mm below the table top counts as table.
+// Raised from 75 to 100 mm in D035. Experiment 001 with the brush down at 1270 us: at most 71 mm
+// (left) and 67 mm (right) on the table (runs 5 and 7), and at least 156 mm past the edge
+// (run 6). The brush-up readings do not limit it, since forward needs the brush down (D034).
+// Anything in view less than about 30 mm below the table top counts as table.
 constexpr uint16_t EDGE_TABLE_MAX_MM = 100;
 // A reading older than this counts as "no table". Chosen: three timing budgets.
 constexpr uint32_t EDGE_STALE_MS = 3 * TOF_TIMING_BUDGET_MS;

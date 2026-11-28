@@ -131,6 +131,17 @@ The 511 mm readings (0x1FF) and the status 6 lines with normal distances look li
 |---|---|---|---|---|---|
 | Down (1270 µs) | On the table | 176 | 66–71 (68.6, 1.1) | 60–66 (63.3, 1.1) | 0, and every status is 0 |
 
+**Runs 6 and 7 (2026-11-28): checks 1 and 2 of D035**, with the threshold at 100 mm and the brush at 1270 µs. Files: `2026-11-28_A2-edge-brush-1270-d035.csv` and `2026-11-28_A1-table-brush-1270-d035.csv`. Every status is 0.
+
+| Run | Position | Lines | `tof_l_mm` min–max (mean, sd) | `tof_r_mm` min–max (mean, sd) | Gate |
+|---|---|---|---|---|---|
+| 6 | Past the edge | 178 (17.7 s) | 903–920 (912.8, 2.7) | 156–182 (168.9, 5.6) | NO TABLE, every line |
+| 7 | On the table | 113 (11.2 s) | 64–70 (66.8, 1.3) | 62–67 (64.1, 1.2) | table, every line |
+
+Run 7 started with `tof`: `L 69 mm (status 0) table, err 0 | R 64 mm (status 0) table, err 0`.
+
+**Brush up at 1450 µs, robot still on the table** (taken from the stream before each `start` in the D035 cycle log, `data/002-brush-overshoot/2026-11-28_72-start-cycles-d035.log`, 89 lines): left 95–101 mm, right 74–81 mm.
+
 ### Part B
 
 2026-11-27, brush down (`servo brush 1500`), spare sensor on the right, catch below the edge. File: `2026-11-27_B-approach.csv` (all fields of each `result` line, plus the ruler values). A negative brush value means the brush stopped before the edge.
@@ -181,6 +192,10 @@ Run 3 is the basis. Runs 1 and 2 stay as history: the right sensor sat loose in 
   - No false "no table" lines and no status other than 0 in 176 lines, so the new cables fixed the faults of run 4.
   - The left still reads up to 71 mm, a margin of 4 mm to 75 mm. Its mean rose from 64.8 mm (run 3, brush at 1500 µs) to 68.6 mm, likely because the brush at 1270 µs tilts the bracket. The right is unchanged (mean 63.3 mm).
   - D035 raised the threshold to 100 mm for more margin. The pass criteria and results above use 75 mm.
+- **Runs 6 and 7 (threshold 100 mm, brush at 1270 µs):**
+  - On the table, the largest reading is 70 mm, a margin of 30 mm.
+  - Past the edge, the right reads only 156–182 mm, against 597–647 mm in run 3 (brush at 1500 µs). That leaves a margin of 56 mm to 100 mm. What sat below the right sensor in run 6 is not recorded.
+  - With the brush up at 1450 µs, the left reads 95–101 mm on the table, so it flickers around 100 mm. That has no effect, since forward driving needs the brush at 1270 µs (D034).
 
 | Item | Value | Pass |
 |---|---|---|

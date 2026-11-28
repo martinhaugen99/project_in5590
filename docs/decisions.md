@@ -1863,6 +1863,11 @@ All values are in `firmware/include/config.h`, with their sources.
   - The back-away of 100 counts left each track front about 135 mm from the edge. From the 60–75 mm track gaps at 72 % (experiment 002), that is about 60–75 mm of reverse travel.
   - The edge sensors faulted during the push, hold or back-away in all three runs, mostly code 2 with the sensor back at 0x29, which means it had reset itself. All recovered, and the cycles still ended with `done`. Martin plans to replace the sensor cables, which fault when they are moved.
   - The brush settle time of 500 ms worked.
+- **The retract disturbs the sensors and the encoders** (2026-11-28, five cycles after new sensor cables, log in `data/002-brush-overshoot/2026-11-28_72-start-cycles-d035.log`):
+  - **Sensor restarts:** in all five runs, both sensors faulted during the retract, and in none during the push or the hold. Nine of the ten faults were code 2 with the sensor back at 0x29, so the sensor had restarted. In runs 3–5, both sensors restarted within the same 100 ms, which points to something they share (the 3.3 V supply, the ground or the wiring path), not to one cable. Eight of the ten faults came at 177–451 raw, about 3–8 mm before the retracted end. Martin hears a noise from the actuator at about that point.
+  - **Both sensors recovered** about 350 ms after the retract ended, before the back-away started. The reverse does not need the sensors, so the cycles still ended with `done`.
+  - **False encoder counts:** while both tracks were stopped, the counts rose by 5–130 per track between the end of the hold and the start of the back-away (run 3 left: 290 to 420). The robot did not move. In every run, the left sensor came back over the table after 76–87 counts of reverse, with or without the extra counts. During the push and the hold, the counts did not change.
+  - **What the false counts do:** they make the counted path longer than the real one. The back-away counts its 100 counts from its own start, so it is not affected. A manual reverse after a cycle could go farther back than the robot drove, which breaks the reverse rule of `CLAUDE.md`. The next approach resets the counts.
 
 ## D035: Edge threshold raised from 75 to 100 mm
 
@@ -1894,7 +1899,7 @@ Option 2: `EDGE_TABLE_MAX_MM = 100` in `firmware/include/config.h`.
 ### Reasons
 
 - **Margin on the table:** 29 mm on the left and 34 mm on the right, instead of 4 and 9 mm.
-- **Margin past the edge:** still about 500 mm below the smallest reading.
+- **Margin past the edge:** about 500 mm below the smallest reading of run 3. Check 1 below measured less with the brush at 1270 µs: 56 mm on the right.
 - **Brush up does not matter any more:** forward needs the brush servo at 1270 µs (D034), so brush-up readings that now count as table cannot let a track drive forward.
 - **Not higher:** anything in the sensor view closer than the threshold counts as table. At 100 mm, that is a surface less than about 30 mm below the table top. At 330 mm, it would be a surface up to about 260 mm below it, such as a catch or a chair seat.
 
@@ -1908,6 +1913,10 @@ Option 2: `EDGE_TABLE_MAX_MM = 100` in `firmware/include/config.h`.
   3. **Five `start` cycles:** the brush stops 16–18 mm before the edge, and both track gaps stay above 0. The edge may now be detected slightly later. If the stop moves out of the band, tune the duty again (experiment 002).
 - **D023:** the 75 mm threshold is superseded.
 - **Experiment 001:** its pass criteria and results at 75 mm stay as history.
+- **Check results (2026-11-28, flashed with the 100 mm threshold):**
+  1. **Past the edge** (001 run 6): left 903–920 mm, right 156–182 mm, every status 0, no table in every line. Passes, with 56 mm of margin on the right. In run 3 the right read 597–647 mm. What sat below the right sensor this time is not recorded.
+  2. **On the table** (001 run 7): `tof` shows table on both sides. The stream reads left 64–70 mm and right 62–67 mm, so the margin is 30 mm. Passes.
+  3. **Five `start` cycles** (002, re-check after D035): all `cycle,done`. Martin reports the brush at the correct distance, 16–18 mm before the edge, in each run. Passes. The logs also show sensor restarts and false encoder counts during the retract (D034).
 
 ## Template
 

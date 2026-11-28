@@ -152,7 +152,7 @@ Do these in order, with the tracks off the ground and a hand near the cut-off sw
 
    **Dump cycle, first runs (2026-11-28, D034):** three cycles ended with `cycle,done`. The push took the brush just past the edge on most runs. After the back-away of 100 counts, each track front was about 135 mm from the edge. The brush settle time of 500 ms worked.
 
-   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. D035 raised the threshold from 75 to 100 mm for more margin on the table. After flashing it, run the three checks in D035: past the edge with the brush at 1270 µs, `tof` on the table, and five `start` cycles. The arm limits (experiment 003) are cancelled (D032).
+   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. D035 raised the threshold from 75 to 100 mm for more margin on the table. All three D035 checks passed after flashing: past the edge, the readings are at least 156 mm (right); on the table, at most 70 mm; and five `start` cycles stopped the brush 16–18 mm before the edge. During the retract, both sensors restart and the encoder counts rise while the tracks are stopped (D034). After a cycle, do not reverse with `drive`: the counts can be up to 130 higher than the real path. The arm limits (experiment 003) are cancelled (D032).
 
 ### Edge approach test ladder (step 2)
 

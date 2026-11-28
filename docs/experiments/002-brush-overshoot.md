@@ -123,3 +123,13 @@ Save the `result` lines and the ruler values as CSV files in `data/002-brush-ove
   - **Reading interval:** each sensor gives a new reading every 50 ms (`TOF_TIMING_BUDGET_MS`). At roughly 0.1 m/s (about 13 cm in about 1.25 s at 72 %, from the start mark of about 20 cm), the robot moves roughly 5 mm between two readings. This is an estimate, since the start distance is approximate.
 
 **Chosen duty: 72 %.** It has the most runs in the band (1 of 5), as the D033 rule asks, and its mean is closest to −17 mm. It hits the band only now and then, so expect the brush to end between about 1 mm short of the edge and 7 mm past it after the push.
+
+**Re-check after D035 (2026-11-28, threshold 100 mm):** five `start` cycles at 72 %, all ending with `cycle,done`. Martin: the brush stopped at the correct distance, 16–18 mm before the edge, in each run. The brush and gap distances were not written down per run. Raw console log: `data/002-brush-overshoot/2026-11-28_72-start-cycles-d035.log`.
+
+| Run | First side | `t_first_ms` | `t_total_ms` | `enc_l` | `enc_r` |
+|---|---|---|---|---|---|
+| 1 | L | 993 | 1040 | 226 | 222 |
+| 2 | L | 1041 | 1092 | 233 | 233 |
+| 3 | L | 1138 | 1240 | 273 | 277 |
+| 4 | L | 1087 | 1139 | 258 | 257 |
+| 5 | B | 1191 | 1191 | 262 | 262 |
