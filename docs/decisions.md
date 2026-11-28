@@ -2134,6 +2134,7 @@ The boot screen still shows "M.A.T.S" as text. `README.md` shows how each face l
 - **Recognition test (D009):** not done. `face 0-6` in a random order can be used for it.
 - **Needs a flash and a check on the robot:** `face 0` to `face 6` must each be readable in the head, and one `start` cycle must show Working, then Happy. If a face looks wrong, only its row in `FACES` changes.
 - **D009:** the animations are superseded for the demo.
+- **Check result (2026-11-28, flashed):** Martin reports that all seven faces look good in the head, and that one `start` cycle showed Working, then Happy. Passes.
 
 ## Template
 

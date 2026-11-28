@@ -156,7 +156,7 @@ face 4 Surprised    face 5 Scared       face 6 Angry
        ▀▀▀                                    ▀   ▀
 ```
 
-**Check after a flash:** `face 0` to `face 6`, each readable in the head, then one `start` cycle that shows Working, then Happy.
+**Check after a flash:** `face 0` to `face 6`, each readable in the head, then one `start` cycle that shows Working, then Happy. Passed on 2026-11-28 (D039).
 
 **Edge-sensor faults (D026).** When a sensor faults, the console prints one line, such as `tof L fault: code 2, own addr no, 0x29 yes`. When it runs again, it prints `tof L recovered`.
 - **`code`:** the last error.
