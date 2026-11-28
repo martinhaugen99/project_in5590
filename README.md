@@ -62,12 +62,17 @@ Both commands update `pyproject.toml` and `uv.lock`. Commit both files together.
 
 The firmware runs on the Arduino Leonardo (D020) and is built with [PlatformIO](https://docs.platformio.org/), which `uv sync` installs into the project environment (D013). The pins and every wire are drawn in the WireViz sheets in `electronics/wiring/` (D015), and `firmware/include/pins.h` must match them. Render a sheet with `uv run wireviz -f s electronics/wiring/<sheet>.yml`, which needs Graphviz (`brew install graphviz`). `electronics/wiring/Project_wiring-diagram.svg` is an overview drawn in draw.io. It is not the source of truth, and on 2026-11-26 it differs from the sheets (for example in the XSHUT pins), so wire from the sheets.
 
-**Step 2: edge gate and edge approach (D023).** A serial console tests each part on its own and starts the edge approach for the optimization task (D025). The edge gate is always on: a track drives forward only while the edge sensor ahead of it sees the table, and reverse is refused. A motor watchdog in a timer interrupt turns the drivers off if the control loop stalls for about 51 ms while anything moves (D024). An edge sensor that fails three polls in a row is faulted, which stops its track, and the firmware restarts it while nothing moves (D026). The rest of the dump cycle (push the debris over the edge, pull the brush back, back away) comes later.
+**Step 2: edge gate and edge approach (D023).** A serial console tests each part on its own and starts the edge approach for the optimization task (D025). The edge gate is always on: a track drives forward only while the edge sensor ahead of it sees the table. Reverse was refused until D034. A motor watchdog in a timer interrupt turns the drivers off if the control loop stalls for about 51 ms while anything moves (D024). An edge sensor that fails three polls in a row is faulted, which stops its track, and the firmware restarts it while nothing moves (D026). The rest of the dump cycle (push the debris over the edge, pull the brush back, back away) comes later.
 
 **Step 3 (D031):**
 - **No buttons:** the robot has none. `start` on the console is the start trigger, and `stop` and the cut-off switch stop it.
 - **Arms:** removed for the demo, and the arm servo is unplugged from J11. It buzzes at every pulse (D032). `servo bucket` is still in the firmware: do not use it.
-- **Display:** rotated for the head with `DISPLAY_ROTATION` in `firmware/include/config.h` (value 1). Set it to 3 if the text is upside down.
+- **Display:** rotated for the head with `DISPLAY_ROTATION` in `firmware/include/config.h` (value 1, checked on the robot on 2026-11-28).
+
+**Step 4 (current): the dump cycle (D034).** `start` runs the whole cycle: brush down (1270 µs), edge approach at 72 %, push the brush over the edge, hold 1 s, pull it back, brush up (1450 µs), back away. It prints `cycle,done` and shows Happy. A failed cycle prints `cycle,aborted,<step>,<act_raw>` and shows Sad; `stop`, `en 0` or the watchdog print `cycle,stopped,<step>,<act_raw>` and show Neutral. The steps are numbered 1 brush down, 2 approach, 3 push, 4 hold, 5 retract, 6 brush up, 7 back away. Three low-level interlocks came with it:
+- **Brush down:** forward only while the brush servo is at 1270 µs.
+- **Brush back:** the tracks are locked, in both directions, while `act_raw` is above 60 (the brush is not fully back) or the actuator moves.
+- **Reverse along the driven path:** reverse only while the track's encoder count is above 0. The approach resets the counts when it starts, so the robot never backs up farther than it has just driven.
 
 ### Before the first flash
 
@@ -93,7 +98,7 @@ The upload opens the USB port at 1200 baud, which restarts the Leonardo into its
 
 There is one build (`env:leonardo`). The bench build of D027 was removed in D031.
 
-The build prints the flash and RAM use. The limits are 28,672 bytes of flash and 2,560 bytes of RAM (D020), and step 3 uses 27,146 and 911 bytes (D031). Flash is the tight one: only 1,526 bytes are left. The display libraries take about 8.6 KB and the console about 5.1 KB (D026). Keep float math out of the firmware (track duty is an integer percent), and wrap console strings in `F()` so they stay in flash.
+The build prints the flash and RAM use. The limits are 28,672 bytes of flash and 2,560 bytes of RAM (D020), and step 4 uses 28,466 and 924 bytes (D034). Flash is the tight one: only 206 bytes are left. The display libraries take about 8.6 KB and the console about 5.1 KB (D026). Keep float math out of the firmware (track duty is an integer percent), and wrap console strings in `F()` so they stay in flash.
 
 Format the C++ code with `uv run clang-format -i firmware/src/*.cpp firmware/src/*.h firmware/include/*.h`. The pre-commit hook does this on every commit.
 
@@ -104,14 +109,14 @@ Format the C++ code with `uv run clang-format -i firmware/src/*.cpp firmware/src
 | `help` | List the commands |
 | `stream on` / `stream off` | CSV status lines every 100 ms, for logging. The last three columns are `table_l`, `table_r` (1 = the sensor sees the table) and `run` (approach state: 0 idle, 1 starting, 2 driving, 3 squaring, 4 done, 5 aborted) |
 | `en 1` / `en 0` | Enable or disable both L293D chips (tracks and actuator share the enable pin). `en 0` also ends an approach run |
-| `stop` | End an approach run, stop the tracks and the actuator, and disable the drivers. The servos keep their pulses |
-| `start` | The start trigger (D031). Until the dump cycle is written, the same as `approach` at the default 50 % |
-| `approach [duty]` | Edge approach at 1–100 % (default 50 %): both tracks drive forward, and each stops for good when its sensor stops seeing the table. Prints one `result` line at the end (below) |
-| `drive L\|R\|B <duty> <ms>` | Run the left, right or both tracks for at most 3000 ms. The duty is capped at 100 % (D033). Forward is refused while the sensor ahead of the track does not see the table, and reverse is refused |
+| `stop` | End a dump cycle or an approach run, stop the tracks and the actuator, and disable the drivers. The servos keep their pulses |
+| `start` | Run the dump cycle (D034), the start trigger (D031). Needs `en 1`. Prints `cycle,start` and one `cycle,...` line at the end |
+| `approach [duty]` | Edge approach at 1–100 % (default 72 %, experiment 002): both tracks drive forward, and each stops for good when its sensor stops seeing the table. Prints one `result` line at the end (below) |
+| `drive L\|R\|B <duty> <ms>` | Run the left, right or both tracks for at most 3000 ms. The duty is capped at 100 % (D033). Forward is refused while the sensor ahead of the track does not see the table, or the brush is not at 1270 µs. Reverse only while the track's encoder count is above 0. Both directions are refused while the actuator moves or `act_raw` is above 60 (D034) |
 | `enc reset` | Zero the encoder counts |
 | `tof` | Distance and range status of both edge sensors (status 0 = valid), and `table` or `NO TABLE`. Then `err` (failed polls and start-ups since the reset), `code` (the last error, see below) and `rec` (recoveries). `FAULT` means the sensor did not start or failed three polls in a row. The firmware restarts it while nothing moves |
 | `servo brush\|bucket <us>` / `servo brush\|bucket off` | Send a pulse, or stop the pulses. The pulse is clamped to 500–2500 µs for the brush (SER0006) and 750–2250 µs for the bucket (Parallax Standard Servo, D028). Do not use `bucket`: the arms are removed and the arm servo is unplugged (D032). The firmware still refuses it while a track runs, and locks the tracks while it gets pulses (D031) |
-| `act extend\|retract <ms>` | Jog the linear actuator at full speed for at most 500 ms. Refused while a track runs, and the tracks are locked while it moves |
+| `act extend\|retract <ms>` | Jog the linear actuator at full speed for at most 500 ms. Refused while a track runs. The tracks are locked while it moves, and until `act_raw` is back at 60 or below (D034). Retracted reads 29, extended 1023 |
 | `face <text>` | One word of text on the display. It blocks the loop while it draws, so the watchdog stops any moving track |
 
 **Edge-sensor faults (D026).** When a sensor faults, the console prints one line, such as `tof L fault: code 2, own addr no, 0x29 yes`. When it runs again, it prints `tof L recovered`.
@@ -140,16 +145,16 @@ Do these in order, with the tracks off the ground and a hand near the cut-off sw
    **Measured on 2026-11-27, with the new sensor mounts** (experiment 001, Part A):
    - `tof` with the brush down: 60–67 mm on the table, and at least 597 mm past the edge (run 3, 10 s streams).
    - From CAD: 92.44 mm from each sensor point to the front of its track.
-   - Brush servo: 1500 µs puts the brush on the table (down), and 1700 µs lifts it off (up).
+   - Brush servo: 1500 µs put the brush on the table (down), and 1700 µs lifted it off (up). The brush was moved on the servo horn on 2026-11-28: now 1270 µs is down and 1450 µs is up (D034).
    - With the brush up, the right sensor reads 84–170 mm both on the table and past the edge, so it cannot tell them apart. At the 75 mm threshold all of these count as no table, so the gate refuses forward. Drive only with the brush down.
 
-   **Still to measure** for the rest of the dump cycle:
-   - The arm limits (experiment 003) are cancelled: the arms are removed for the demo (D032).
-   - Actuator feedback (raw) at both ends. Jog in short steps: the PQ12-P has no limit switches, so stop as soon as the value stops changing.
+   **Measured on 2026-11-28** (D034): actuator feedback 29 raw fully retracted and 1023 fully extended, about 150 raw per 300 ms jog, so about 2.1 s for the full 20 mm stroke. `start` at 72 % stops the brush about 17 mm before the edge.
+
+   **Still to measure:** how long the brush servo takes to move (500 ms is chosen), and how far the back-away of 100 counts moves the robot. The arm limits (experiment 003) are cancelled (D032).
 
 ### Edge approach test ladder (step 2)
 
-Each step needs the one before it to pass. Keep a hand at the cut-off switch, the brush down with its servo off, the arm servo unplugged (D032), and the actuator fully retracted.
+Each step needs the one before it to pass. Keep a hand at the cut-off switch, the arm servo unplugged (D032), and the actuator fully retracted (`act_raw` at most 60). Send `servo brush 1270` first: forward needs the brush down (D034).
 
 1. **Bench, tracks off the ground**, with a board about 50 mm under both sensors (`tof` shows `table` on both sides):
    - `en 1`, then `drive B 50 500`. Both tracks must stop after 500 ms, and the console must still answer. This failed before D024.
@@ -158,8 +163,9 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
    - Pull the SDA wire of one sensor during `drive B 50 2000`. Its track must stop, and a fault line must print. Plug it back in: the console must print `recovered`.
    - Boot with the 12 V adapter unplugged, then plug it in. Both sensors must print `recovered` within about 1 s.
    - **Watchdog:** `drive B 30 3000`, then at once `face hi`. The draw blocks the loop, so the console must print `watchdog: loop stalled, drivers off` and both tracks must stop. `en 1` to go on.
-   - `drive L -30 500` must be refused (reverse is off).
-   - `start` must run the approach at 50 % and print a `result` line. Pull the board away to end it.
+   - **Reverse (D034):** `enc reset`, then `drive L -30 500` must be refused. Then `drive L 30 1000`, then `drive L -30 3000`: the track must stop when its count in `stream` is back at 0.
+   - **Brush interlocks (D034):** `servo brush 1450`, then `drive B 30 500` must be refused. `servo brush 1270` again. `act extend 300`: `drive B 30 500` must be refused until `act retract` brings `act_raw` to 60 or below.
+   - **Dump cycle (D034):** `start`, then pull the board away from both sensors after the brush is down. The console must print `result,done,...`. The actuator must extend to about 1000 raw, hold, retract to about 50, the brush must lift, the tracks must reverse and stop, and the console must print `cycle,done`. Run it again and send `stop` during the push: it must print `cycle,stopped,3,...` and the actuator must stop.
    - `approach`, then pull the board away from one side and then the other. Each track must stop on its own side, and the console must print `result,done,...`.
 2. **Floor:** `approach` with no edge in reach. The tracks must stop after 8 s with `result,timeout,...`. Check that `stop` ends a run at once.
 3. **Table with a catch below the edge:** drive straight at the edge with `approach 50`, then 60 and 70. Measure the gap between each track front and the edge (experiment 001, [`docs/experiments/001-edge-calibration.md`](docs/experiments/001-edge-calibration.md)). Do not go faster than a duty that leaves a clear gap.

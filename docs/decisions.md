@@ -28,7 +28,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D020 | 2026-11-22 | Microcontroller: Arduino Leonardo replaces the Arduino Nano ESP32 | Accepted; I2C input level corrected by D026, XSHUT pins superseded by D029, A1 freed by D031 |
 | D021 | 2026-11-22 | Power rails: track motors on the BEC 5.2 V rail, LM2596 at 3.3 V for the edge sensors | Accepted |
 | D022 | 2026-11-22 | Optimization task: squaring up to the table edge replaces the collection rate | Accepted; measure and controller superseded by D025 |
-| D023 | 2026-11-22 | Firmware step 2: edge gate, interlocks and the edge approach | Accepted; handling of a hung loop superseded by D024, bucket interlock by D030, speed cap raised to 100 % by D033 |
+| D023 | 2026-11-22 | Firmware step 2: edge gate, interlocks and the edge approach | Accepted; handling of a hung loop superseded by D024, bucket interlock by D030, speed cap raised to 100 % by D033, refused reverse by D034 |
 | D024 | 2026-11-22 | Motor watchdog in a timer interrupt and one-try edge-sensor reads | Accepted; fault handling and library start-up superseded by D026 |
 | D025 | 2026-11-22 | Optimization task: how far the brush stops past the table edge | Accepted; target and duty range superseded by D033 |
 | D026 | 2026-11-23 | Edge-sensor faults: diagnosis, own sensor start-up and automatic recovery | Accepted |
@@ -39,6 +39,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D031 | 2026-11-27 | Firmware step 3: no buttons, `start` on the console, arms move while the tracks are stopped | Accepted; the arm part has no use since D032 |
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
+| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -996,7 +997,7 @@ Option 2: we tune the approach duty of the tracks for squaring up to the table e
 ## D023: Firmware step 2: edge gate, interlocks and the edge approach
 
 - **Date:** 2026-11-22
-- **Status:** Accepted; the handling of a hung loop is superseded by D024 (motor watchdog and one-try sensor reads), the bucket interlock by D030 (no bucket), and the 70 % speed cap by D033 (100 %)
+- **Status:** Accepted; the handling of a hung loop is superseded by D024 (motor watchdog and one-try sensor reads), the bucket interlock by D030 (no bucket), the 70 % speed cap by D033 (100 %), and the refused reverse by D034 (reverse along the driven path)
 - **Decided by:** Martin
 
 ### Context
@@ -1779,6 +1780,83 @@ Option 2:
   - The PQ12-P has no limit switches, and its feedback values at both ends are not measured yet (`README.md`, bench checklist step 6).
   - A full 20 mm push for the demo needs those values and a firmware step.
 - **`CLAUDE.md` and `README.md`** name the new target and the 100 % cap.
+- **Result (2026-11-28):** experiment 002 chose 72 %, with a mean of 17 mm before the edge (range 13–21 mm). `APPROACH_DEFAULT_DUTY_PCT` is now 72, so `start` and a plain `approach` run at that duty.
+
+## D034: Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The Must:** one dump cycle, started with `start` (D031): lower the brush, drive to the edge, square up, push the debris over the edge, pull the brush back, back away. The tracks are locked while the brush is pushed forward (`CLAUDE.md`).
+- **The firmware so far:** `start` only ran the edge approach. Reverse was always refused (D023). The actuator check only knew whether the actuator was moving, not whether the brush was back, because the retracted end was not measured.
+- **Measured on 2026-11-28 (Martin):**
+  - **Actuator feedback:** 29 raw fully retracted and 1023 fully extended. Jogs of 300 ms moved it about 150 raw each (29, 149, 299, 452, 607, 759, 909, then 1023 after the seventh). So a full stroke takes about 2.1 s, about 10 mm/s over the 20 mm stroke (PQ12 datasheet).
+  - **Brush servo:** the brush was moved on the servo horn. It now rests on the table at 1270 µs and is clear of it at 1450 µs. The 1500 and 1700 µs of experiment 001 belong to the old horn position.
+  - **`start` at 72 %:** stops with the brush about 17 mm before the edge, as in experiment 002.
+  - **Display:** `DISPLAY_ROTATION = 1` reads correctly in the head (D031).
+- **Experiment 001:** with the brush up, the right sensor cannot tell the table from the edge.
+- **Encoders:** the edge approach resets the counts when the tracks start, and each count takes its sign from the last command (`tracks.h`). After a run, the counts equal the forward travel, about 220 per track from the start mark.
+- **Flash:** 1,526 bytes were free (D033).
+
+### Options
+
+1. Run the cycle from the laptop as a sequence of console commands.
+2. A dump cycle module in the firmware, with the reverse rule and the brush interlocks in the low level.
+
+### Choice
+
+Option 2. Martin chose all three interlocks, and to raise the brush before backing away.
+
+**Dump cycle** (`firmware/src/dump_cycle.{h,cpp}`), started with `start`. Each step and its end:
+
+| Step | What happens | Ends when |
+|---|---|---|
+| 1. Brush down | Brush servo to 1270 µs | after 500 ms |
+| 2. Approach | Edge approach at 72 % (D033) | both tracks have stopped at the edge |
+| 3. Push | Extend with a 50 ms lease in every tick | the feedback reaches 1000 raw (about 0.5 mm before the end) |
+| 4. Hold | Brush stays out over the edge | after 1 s |
+| 5. Retract | Retract with a 50 ms lease in every tick | the feedback falls to 50 raw |
+| 6. Brush up | Brush servo to 1450 µs | after 500 ms |
+| 7. Back away | Both tracks reverse at 50 % | each has gone back 100 counts, or is back at the start of the path |
+
+- **End of a cycle:**
+  - **Done:** `cycle,done`, and the face shows Happy.
+  - **Failed:** `cycle,aborted,<step>,<act_raw>` and Sad (the trigger proposed in D030). Causes: the approach does not end with `done`, a push or retract takes longer than 3 s, the back-away takes longer than 3 s, or a command is refused.
+  - **Stopped:** `stop`, `en 0` or the motor watchdog give `cycle,stopped,<step>,<act_raw>` and Neutral.
+- **The approach:** `edge_approach::start()` gets a flag, so the approach draws no face of its own inside the cycle. The face shows "Working" from the start of the approach until the cycle ends.
+- **Console:** `drive`, `approach`, `act` and `servo` are refused while a cycle or an approach runs.
+
+**Low-level interlocks** (`safety.{h,cpp}`, `tracks.cpp`):
+- **Reverse along the driven path:** `safety::reverse_allowed()` allows reverse only while the track's encoder count is above 0. It replaces `REVERSE_ALLOWED = false`. Since the approach resets the counts when it starts driving, the robot never reverses farther than the path it has just driven, and `tracks::update()` stops a reversing track when its count reaches 0.
+- **Brush back:** both directions need the actuator still, the arm servo without pulses (D031), and the feedback at most 60 raw. That is the brush interlock of `CLAUDE.md`.
+- **Brush down:** forward needs the brush servo at exactly 1270 µs. A released brush servo (`servo brush off`) also blocks forward.
+
+All values are in `firmware/include/config.h`, with their sources.
+
+### Reasons
+
+- **In the firmware:** the cycle runs in the fixed-rate tick with leases, like the approach. A lost USB connection or a stalled loop stops it (D024), which a sequence of laptop commands could not guarantee.
+- **The reverse rule** is the one in `CLAUDE.md`, and the encoders already count with a sign.
+- **The brush-back check** uses the measured retracted end, which D023 did not have.
+- **Brush down for forward:** experiment 001 showed that the gate cannot be trusted with the brush up.
+- **Brush up before backing away,** so the brush does not drag leftover debris back across the table.
+
+### Consequences
+
+- **Flash and RAM:** 28,466 of 28,672 bytes of flash (206 bytes left) and 924 of 2,560 bytes of RAM.
+  - The faces do not fit as they are; they need room from the console text first (D026).
+  - The `stream` and `tof` texts and the help text are the largest console strings.
+- **Procedures change:**
+  - Before any forward `drive` or `approach`: `servo brush 1270`, and `act_raw` at most 60 (fully retracted).
+  - "Brush down with its servo off" no longer allows forward.
+  - After `enc reset` or a boot, reverse is refused until the track has driven forward.
+- **Not measured yet:** how long the brush servo takes to move (500 ms is chosen), and how far 100 counts move the robot back.
+- **D023:** the refused reverse is superseded.
+- **D030:** Sad is used for a failed cycle, as proposed there.
+- **Bench checks:** `README.md`, test ladder step 1.
 
 ## Template
 

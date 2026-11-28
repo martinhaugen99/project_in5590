@@ -33,7 +33,7 @@ console (USB) ────────────► HIGH LEVEL: cleaning behav
 | Compute architecture | MCU only: both layers in one loop on the single core of the microcontroller. A laptop on USB powers it and logs data | D004, D020 |
 | Microcontroller | [Arduino Leonardo](https://store.arduino.cc/products/arduino-leonardo-with-headers) ([pinout](https://docs.arduino.cc/resources/pinouts/A000057-full-pinout.pdf)): ATmega32U4, 5 V logic, 16 MHz, 28,672 bytes of flash and 2,560 bytes of RAM for sketches, 3V3 pin at most 50 mA. The edge sensors and the display are 3.3 V parts: resistor dividers on the display inputs, XSHUT open-drain, I2C pull-ups only to 3.3 V. D4 is damaged and not used. The left XSHUT is on D13, which the bootloader drives up to 5 V (open risk) | D020, D029 |
 | Single-board computer | None for the Must and Should goals | D004 |
-| Display | 2.8" SPI TFT module ([LCDwiki MSP2807](https://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807), touch version, match with the lab board confirmed 2026-11-21; touch not used), [ILI9341](https://www.lcdwiki.com/res/MSP2807/ILI9341%20Datasheet.pdf) controller, 240 × 320 pixels (board V1.2), in a fixed head. VCC from the Leonardo 5V pin; 3.3 V logic, fed through resistor dividers. Works on the robot (2026-11-27). The head holds it turned, so the drawing must be rotated 90° clockwise, which gives a 320 × 240 canvas (not in the firmware yet) | D009, D020 |
+| Display | 2.8" SPI TFT module ([LCDwiki MSP2807](https://www.lcdwiki.com/2.8inch_SPI_Module_ILI9341_SKU:MSP2807), touch version, match with the lab board confirmed 2026-11-21; touch not used), [ILI9341](https://www.lcdwiki.com/res/MSP2807/ILI9341%20Datasheet.pdf) controller, 240 × 320 pixels (board V1.2), in a fixed head. VCC from the Leonardo 5V pin; 3.3 V logic, fed through resistor dividers. Works on the robot (2026-11-27). The head holds it turned, so the drawing must be rotated 90° clockwise, which gives a 320 × 240 canvas (`DISPLAY_ROTATION = 1`, checked on the robot 2026-11-28) | D009, D020, D031 |
 | Dirt detection (Could) | Raspberry Pi 5 with a Raspberry Pi camera | D004 |
 | Edge sensing | 2 × VL53L4CD time-of-flight sensors ([ST SATEL-VL53L4CD](https://no.rs-online.com/web/p/sensor-development-tools/2410906), RS 241-0906) on the brush bracket, one ahead of each track. No rear sensors | D007 |
 | Motors + driver | 2 × [DAGU DG01D 48:1](https://www.sparkfun.com/hobby-gearmotor-140-rpm-pair.html) gearmotors, about 140 RPM without load, suggested 4.5 V; 2 × Yumo E6A2-CW3C encoders, 200 pulses per turn, open collector ([datasheet](https://files.omron.eu/downloads/latest/datasheet/en/e6a2-c_incremental_25-mm-dia._rotary_encoder_datasheet_en.pdf)); 2 × [TI L293DNE](https://www.ti.com/lit/gpn/l293d), one for the track motors, one for the linear actuator | D006 |
@@ -50,7 +50,7 @@ When a choice changes, record it in a new decision entry and update its row with
 
 - **No Docker.** Every part of the project uses a project-local, pinned environment, and nothing is installed globally on the host (see "Environment setup").
 - CAD: SolidWorks, AutoDesk
-- Firmware: C++17, built with PlatformIO run through uv, source in `firmware/` (D013). It targets the Arduino Leonardo with platform `atmelavr@5.3.0` (D020). Step 2 adds the edge gate, the interlocks and the edge approach (D023). Pins in `firmware/include/pins.h`, which must match the wiring sheets in `electronics/wiring/` (D015).
+- Firmware: C++17, built with PlatformIO run through uv, source in `firmware/` (D013). It targets the Arduino Leonardo with platform `atmelavr@5.3.0` (D020). Step 2 adds the edge gate, the interlocks and the edge approach (D023), and step 4 the dump cycle and the brush interlocks (D034). Pins in `firmware/include/pins.h`, which must match the wiring sheets in `electronics/wiring/` (D015).
 - High-level language and framework: the high level runs on the microcontroller next to the low level (D004), with no separate high-level computer or framework.
 - Host-side Python (experiments, analysis, tools): package `mats` in `src/mats/`, Python 3.13.
   - Environment and dependencies: uv. `pyproject.toml` holds version ranges, `uv.lock` pins exact versions and is committed.
@@ -169,7 +169,9 @@ Import sorting is part of `uv run ruff check --fix .` (rule `I`). The global `uv
 - Motors stop on invalid sensor readings, and when commands stop arriving (watchdog timeout documented in `docs/`).
 - The speed cap lives in firmware, not only in high-level code.
 - A track may move forward only while the edge sensor ahead of it sees the table. The robot reverses only along the path it has just driven, and never farther than the encoders measured on the way forward.
-- The brush interlock lives in the low level: the tracks are locked while the brush is pushed forward (D023, D030).
+- The brush interlock lives in the low level: the tracks are locked while the actuator moves and until its feedback shows the brush back (D023, D030, D034).
+- A track may drive forward only while the brush servo is at the brush-down pulse: with the brush up, the right edge sensor cannot tell the table from the edge (experiment 001, D034).
+- Reverse is allowed only while the track's encoder count since the start of the approach is above 0 (D034).
 - The arms are removed for the demo, and the arm servo is unplugged from J11 (D032). `servo bucket` is still in the firmware: do not use it. The arm rules for later are in D030.
 - If the USB cable comes loose, pull-down resistors on the driver inputs stop the motors.
 
