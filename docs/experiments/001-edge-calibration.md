@@ -180,6 +180,7 @@ Run 3 is the basis. Runs 1 and 2 stay as history: the right sensor sat loose in 
 - **Run 5 (new sensor cables, 2026-11-28):**
   - No false "no table" lines and no status other than 0 in 176 lines, so the new cables fixed the faults of run 4.
   - The left still reads up to 71 mm, a margin of 4 mm to 75 mm. Its mean rose from 64.8 mm (run 3, brush at 1500 µs) to 68.6 mm, likely because the brush at 1270 µs tilts the bracket. The right is unchanged (mean 63.3 mm).
+  - D035 raised the threshold to 100 mm for more margin. The pass criteria and results above use 75 mm.
 
 | Item | Value | Pass |
 |---|---|---|

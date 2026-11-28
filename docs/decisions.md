@@ -28,7 +28,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D020 | 2026-11-22 | Microcontroller: Arduino Leonardo replaces the Arduino Nano ESP32 | Accepted; I2C input level corrected by D026, XSHUT pins superseded by D029, A1 freed by D031 |
 | D021 | 2026-11-22 | Power rails: track motors on the BEC 5.2 V rail, LM2596 at 3.3 V for the edge sensors | Accepted |
 | D022 | 2026-11-22 | Optimization task: squaring up to the table edge replaces the collection rate | Accepted; measure and controller superseded by D025 |
-| D023 | 2026-11-22 | Firmware step 2: edge gate, interlocks and the edge approach | Accepted; handling of a hung loop superseded by D024, bucket interlock by D030, speed cap raised to 100 % by D033, refused reverse by D034 |
+| D023 | 2026-11-22 | Firmware step 2: edge gate, interlocks and the edge approach | Accepted; handling of a hung loop superseded by D024, bucket interlock by D030, speed cap raised to 100 % by D033, refused reverse by D034, edge threshold raised to 100 mm by D035 |
 | D024 | 2026-11-22 | Motor watchdog in a timer interrupt and one-try edge-sensor reads | Accepted; fault handling and library start-up superseded by D026 |
 | D025 | 2026-11-22 | Optimization task: how far the brush stops past the table edge | Accepted; target and duty range superseded by D033 |
 | D026 | 2026-11-23 | Edge-sensor faults: diagnosis, own sensor start-up and automatic recovery | Accepted |
@@ -40,6 +40,7 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
 | D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted |
+| D035 | 2026-11-28 | Edge threshold raised from 75 to 100 mm | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -997,7 +998,7 @@ Option 2: we tune the approach duty of the tracks for squaring up to the table e
 ## D023: Firmware step 2: edge gate, interlocks and the edge approach
 
 - **Date:** 2026-11-22
-- **Status:** Accepted; the handling of a hung loop is superseded by D024 (motor watchdog and one-try sensor reads), the bucket interlock by D030 (no bucket), the 70 % speed cap by D033 (100 %), and the refused reverse by D034 (reverse along the driven path)
+- **Status:** Accepted; the handling of a hung loop is superseded by D024 (motor watchdog and one-try sensor reads), the bucket interlock by D030 (no bucket), the 70 % speed cap by D033 (100 %), the refused reverse by D034 (reverse along the driven path), and the 75 mm edge threshold by D035 (100 mm)
 - **Decided by:** Martin
 
 ### Context
@@ -1862,6 +1863,51 @@ All values are in `firmware/include/config.h`, with their sources.
   - The back-away of 100 counts left each track front about 135 mm from the edge. From the 60–75 mm track gaps at 72 % (experiment 002), that is about 60–75 mm of reverse travel.
   - The edge sensors faulted during the push, hold or back-away in all three runs, mostly code 2 with the sensor back at 0x29, which means it had reset itself. All recovered, and the cycles still ended with `done`. Martin plans to replace the sensor cables, which fault when they are moved.
   - The brush settle time of 500 ms worked.
+
+## D035: Edge threshold raised from 75 to 100 mm
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The gate (D023):** a sensor sees the table when its reading has status 0 and is at most `EDGE_TABLE_MAX_MM`. The 75 mm was set on 2026-11-22, halfway between about 50 mm on the table and more than 100 mm past the edge.
+- **Since then:** the sensor mounts sit higher (experiment 001), and the brush rests on the table at 1270 µs (D034).
+- **Experiment 001 run 5** (2026-11-28, new sensor cables, brush at 1270 µs, 176 lines):
+  - Left 66–71 mm (mean 68.6), right 60–66 mm (mean 63.3), every status 0.
+  - The left margin to 75 mm is 4 mm.
+- **What a small margin costs:** one reading above the threshold during an approach stops that track for good, so the robot turns about it and ends at an angle. That is safe, but it spoils the run. A different surface at the demo could close the 4 mm.
+- **Past the edge with the brush down:** at least 597 mm (run 3, brush at 1500 µs, the old horn position). Not measured at 1270 µs yet.
+- **Brush up:** the right sensor read 84–170 mm both on the table and past the edge (run 3). This kept the threshold below 84 mm until D034 made forward driving need the brush down.
+
+### Options
+
+1. Keep 75 mm.
+2. Raise it to 100 mm.
+3. Raise it to about halfway between 71 and 597 mm, about 330 mm.
+
+### Choice
+
+Option 2: `EDGE_TABLE_MAX_MM = 100` in `firmware/include/config.h`.
+
+### Reasons
+
+- **Margin on the table:** 29 mm on the left and 34 mm on the right, instead of 4 and 9 mm.
+- **Margin past the edge:** still about 500 mm below the smallest reading.
+- **Brush up does not matter any more:** forward needs the brush servo at 1270 µs (D034), so brush-up readings that now count as table cannot let a track drive forward.
+- **Not higher:** anything in the sensor view closer than the threshold counts as table. At 100 mm, that is a surface less than about 30 mm below the table top. At 330 mm, it would be a surface up to about 260 mm below it, such as a catch or a chair seat.
+
+### Consequences
+
+- **Firmware:** only the value changes. Flash and RAM are unchanged.
+- **A catch below the edge** must sit more than about 30 mm below the table top, or its readings count as table.
+- **Checks after flashing,** before the demo:
+  1. **Past the edge, brush at 1270 µs:** `stream on` for about 10 s with both sensors past the edge, with the catch in place if one is used. Pass: every line reads above 100 mm or has a status other than 0.
+  2. **On the table:** `tof` shows table on both sides.
+  3. **Five `start` cycles:** the brush stops 16–18 mm before the edge, and both track gaps stay above 0. The edge may now be detected slightly later. If the stop moves out of the band, tune the duty again (experiment 002).
+- **D023:** the 75 mm threshold is superseded.
+- **Experiment 001:** its pass criteria and results at 75 mm stay as history.
 
 ## Template
 

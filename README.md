@@ -146,13 +146,13 @@ Do these in order, with the tracks off the ground and a hand near the cut-off sw
    - `tof` with the brush down: 60–67 mm on the table, and at least 597 mm past the edge (run 3, 10 s streams).
    - From CAD: 92.44 mm from each sensor point to the front of its track.
    - Brush servo: 1500 µs put the brush on the table (down), and 1700 µs lifted it off (up). The brush was moved on the servo horn on 2026-11-28: now 1270 µs is down and 1450 µs is up (D034).
-   - With the brush up, the right sensor reads 84–170 mm both on the table and past the edge, so it cannot tell them apart. At the 75 mm threshold all of these count as no table, so the gate refuses forward. Drive only with the brush down.
+   - With the brush up, the right sensor reads 84–170 mm both on the table and past the edge, so it cannot tell them apart. At the 100 mm threshold (D035), some of these count as table, so the firmware allows forward driving only with the brush servo at 1270 µs (D034).
 
    **Measured on 2026-11-28** (D034): actuator feedback 29 raw fully retracted and 1023 fully extended, about 150 raw per 300 ms jog, so about 2.1 s for the full 20 mm stroke. `start` at 72 % stops the brush about 17 mm before the edge.
 
    **Dump cycle, first runs (2026-11-28, D034):** three cycles ended with `cycle,done`. The push took the brush just past the edge on most runs. After the back-away of 100 counts, each track front was about 135 mm from the edge. The brush settle time of 500 ms worked.
 
-   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. The arm limits (experiment 003) are cancelled (D032).
+   **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. D035 raised the threshold from 75 to 100 mm for more margin on the table. After flashing it, run the three checks in D035: past the edge with the brush at 1270 µs, `tof` on the table, and five `start` cycles. The arm limits (experiment 003) are cancelled (D032).
 
 ### Edge approach test ladder (step 2)
 
