@@ -216,6 +216,23 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
 
 **Safety checks on the demo firmware** (2026-11-28, the firmware of commit `8b0b2e9`, run by Martin): the watchdog, reverse, brush interlock, USB and cut-off switch checks of step 1 all passed.
 
+### Demo procedure (2026-11-30)
+
+The robot runs the build tagged `demo-2026-11-30`. Do not flash on demo day. If a flash is needed, connect the 12 V adapter first (D029).
+
+1. **Before power:** the arm servo is unplugged from J11 (D032), and the actuator is fully retracted.
+2. **Power up:** laptop USB first, then the 12 V adapter (D021). A power-on starts the sketch at once, so the bootloader does not drive D13 (D029). Avoid the reset button.
+3. **Console:** `uv run pio device monitor -d firmware`. The display shows "M.A.T.S". `tof` must show both sensors without `FAULT`. If one is faulted, wait about 1 s for `recovered`.
+4. **Check the demo table:** `servo brush 1270`, then `tof` with the robot on the table. Both sides must show `table`, at about 70 mm or less. Then hold the robot with both sensors past the edge: both must show `NO TABLE`, above 100 mm or with a status other than 0. A catch below the edge must sit more than about 30 mm below the table top (D035).
+5. **Run a cycle:** place the robot at the start mark, about 20 cm from the edge and square to it. Send `en 1`, then `start`, with a hand at the cut-off switch. The face shows Working, then Happy at `cycle,done`.
+6. **Run more cycles:** move the robot back to the start mark before each `start`. The duty of 72 % was tuned from there (experiment 002).
+7. **Show the faces by hand:** `face 0` to `face 6` (see Faces above). Surprised (`face 4`) and Angry (`face 6`) have no trigger in the firmware.
+8. **If something goes wrong:**
+   - `stop` or the cut-off switch stops everything, and the face shows Neutral.
+   - `cycle,aborted,...` shows Sad. Check `tof`, then `start` again. A sensor that is still restarting makes the approach refuse to start, so wait about 1 s.
+   - `watchdog: loop stalled, drivers off`: send `en 1` to go on.
+9. **Power down:** `stop`, then unplug the 12 V adapter first and the USB second (D021).
+
 The result line is `result,<outcome>,<duty_pct>,<first_side>,<t_first_ms>,<t_total_ms>,<enc_l>,<enc_r>`:
 - **outcome:** `done`, `timeout`, `square_timeout`, `sensor` (a sensor stopped delivering readings), `interlock`, or `stopped` (`stop` or `en 0`).
 - **first_side:** `L` or `R` for the track that stopped first, `B` if both stopped in the same tick, `-` if no track reached the edge (for example on a timeout).
