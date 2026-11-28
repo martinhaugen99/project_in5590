@@ -117,6 +117,14 @@ At the end of run 1, `tof` showed L err 86, code 5, rec 2, and R err 1354, code 
 
 With the brush up past the edge, the right readings jump between two groups, about 86–103 mm and 141–170 mm.
 
+**Run 4 (2026-11-28): spot check with the brush at 1270 µs** (the new horn position, D034), robot still on the table, `stream on` for 14.7 s. File: `2026-11-28_A1-table-brush-1270.csv`.
+
+| Brush | Position | Lines | `tof_l_mm` min–max (mean, sd) | `tof_r_mm` min–max (mean, sd) | Lines with no table |
+|---|---|---|---|---|---|
+| Down (1270 µs) | On the table | 148 | 64–72 (67.0, 1.4) | 60–67 (64.3, 1.2), not counting the 4 bad lines | right: 4 (511 mm with status 0, twice; status 6, twice) |
+
+The 511 mm readings (0x1FF) and the status 6 lines with normal distances look like corrupted transfers on the bus rather than real readings, since the robot stood still on the table. Martin plans to replace the sensor cables, which fault when they are moved.
+
 ### Part B
 
 2026-11-27, brush down (`servo brush 1500`), spare sensor on the right, catch below the edge. File: `2026-11-27_B-approach.csv` (all fields of each `result` line, plus the ruler values). A negative brush value means the brush stopped before the edge.
@@ -159,6 +167,10 @@ Run 3 is the basis. Runs 1 and 2 stay as history: the right sensor sat loose in 
 - **The left sensor past the edge with the brush up** reads about 1100 mm with status 2 in 109 of 110 lines. The gate counts that as no table, which is correct.
 - **The right sensor past the edge reads about 626 mm** with the brush down, while the left reads about 880 mm. Something about 60 cm below may be in its view. This does not matter for the threshold.
 - **Sensor errors:** runs 1 and 2 had hundreds to thousands per boot, mostly code 2. Run 3 recorded none in the stream; check `tof` for the error counts during Part B.
+- **Run 4 (brush at 1270 µs, 2026-11-28):**
+  - The left reads up to 72 mm on the table, so its margin to 75 mm is only 3 mm (8 mm in run 3).
+  - The right gave 4 false "no table" lines out of 148 while standing still. In an approach, one such reading stops that track for good, so the robot turns about it and ends at an angle. That is safe, but it spoils a demo run.
+  - Since D034, forward needs the brush down, so the brush-up readings no longer limit the threshold. A higher threshold would give the left more margin on the table, and the past-the-edge readings (597 mm or more) leave plenty of room. It would need a decision and a re-check of the 72 % stop.
 
 | Item | Value | Pass |
 |---|---|---|

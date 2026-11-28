@@ -1857,6 +1857,11 @@ All values are in `firmware/include/config.h`, with their sources.
 - **D023:** the refused reverse is superseded.
 - **D030:** Sad is used for a failed cycle, as proposed there.
 - **Bench checks:** `README.md`, test ladder step 1.
+- **First runs (2026-11-28, table with a catch below the edge):**
+  - Three cycles with `start`, all ending with `cycle,done`. The push took the brush just past the edge on most runs.
+  - The back-away of 100 counts left each track front about 135 mm from the edge. From the 60–75 mm track gaps at 72 % (experiment 002), that is about 60–75 mm of reverse travel.
+  - The edge sensors faulted during the push, hold or back-away in all three runs, mostly code 2 with the sensor back at 0x29, which means it had reset itself. All recovered, and the cycles still ended with `done`. Martin plans to replace the sensor cables, which fault when they are moved.
+  - The brush settle time of 500 ms worked.
 
 ## Template
 
