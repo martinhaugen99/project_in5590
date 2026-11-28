@@ -39,10 +39,11 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D031 | 2026-11-27 | Firmware step 3: no buttons, `start` on the console, arms move while the tracks are stopped | Accepted; the arm part has no use since D032 |
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
-| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036, back-away by D037 |
+| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036, back-away by D037, brush-back limit by D038 |
 | D035 | 2026-11-28 | Edge threshold raised from 75 to 100 mm | Accepted |
 | D036 | 2026-11-28 | Encoder edges count only while a track has a command | Accepted |
 | D037 | 2026-11-28 | Back-away: both tracks stop together, reverse at 60 % | Accepted |
+| D038 | 2026-11-28 | Brush-back limit raised from 60 to 100 raw | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -1788,7 +1789,7 @@ Option 2:
 ## D034: Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks
 
 - **Date:** 2026-11-28
-- **Status:** Accepted; the encoders count only while a track has a command since D036. Since D037, the back-away stops both tracks when the first has gone back 100 counts, at 60 %. The reverse rule stands
+- **Status:** Accepted; the encoders count only while a track has a command since D036. Since D037, the back-away stops both tracks when the first has gone back 100 counts, at 60 %. Since D038, the brush counts as back at 100 raw or less. The reverse rule stands
 - **Decided by:** Martin
 
 ### Context
@@ -2029,7 +2030,43 @@ Option 3 (Martin):
   - **Actuator feedback spikes:** with the actuator still, the feedback read 40–47 raw. It read 66 raw once during the approach (run 1) and 65 once during the back-away (run 2).
     - Above `ACT_BRUSH_BACK_MAX_RAW` (60), the brush interlock refuses the tracks, and each check reads the ADC again (`actuator::feedback_raw()`).
     - If the control loop reads such a value, the approach ends with `interlock` and the cycle aborts. In the back-away, the reverse is refused, so the back-away ends early with `done`.
-    - Neither happened in these runs, so the loop's own reads stayed at 60 or below.
+    - Neither happened in these runs, so the loop's own reads stayed at 60 or below. Fixed in D038.
+
+## D038: Brush-back limit raised from 60 to 100 raw
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The brush interlock (D034):** the tracks may move only while the actuator is still and its feedback is at most `ACT_BRUSH_BACK_MAX_RAW`. Each check reads the ADC again (`actuator::feedback_raw()`).
+- **The old limit:** 60 raw, chosen about 0.6 mm from the retracted end (29 raw).
+- **The D037 check:** with the actuator still, the feedback read 40–47 raw, but 66 raw once during the approach and 65 once during the back-away, while the tracks drove.
+- **What a read above the limit does:** the approach ends with `interlock`, and the cycle aborts with Sad. In the back-away, the reverse is refused, so it ends early with `done`. Both are safe, but they spoil a demo run.
+- **Flash:** 184 bytes free.
+
+### Options
+
+1. Keep 60 raw.
+2. Raise the limit to 100 raw.
+3. Filter the reading, for example by needing two reads above the limit in a row.
+
+### Choice
+
+Option 2: `ACT_BRUSH_BACK_MAX_RAW = 100`.
+
+### Reasons
+
+- **Still locked while the brush is out:** the feedback runs from 29 to 1023 raw over the 20 mm stroke (D034), about 50 raw per mm. So 100 raw is about 1.4 mm out.
+- **Margin:** 53 raw above the highest resting reading, and 34 raw above the spikes seen.
+- **A constant only:** 2 more bytes of flash (28,490 bytes, 182 left). Option 3 needs code, and the faces need the flash.
+
+### Consequences
+
+- **The retract still stops at 50 raw,** and the order check in `config.h` still holds.
+- **Bench procedures:** `act_raw` must be at most 100 before forward driving (`README.md`, test ladder).
+- **Needs a flash and one `start` cycle** that ends with `cycle,done`.
 
 ## Template
 

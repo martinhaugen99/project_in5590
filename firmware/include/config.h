@@ -142,11 +142,12 @@ constexpr uint16_t ACT_EXTENDED_RAW = 1023;
 // The push stops at this reading, about 0.5 mm before the end (about 50 raw per mm), so the
 // actuator does not drive into its end stop: the PQ12-P has no limit switches. Chosen.
 constexpr uint16_t ACT_PUSH_STOP_RAW = 1000;
-// The retract stops at this reading. The tracks stay locked while the feedback is above
-// ACT_BRUSH_BACK_MAX_RAW, the brush interlock (safety.h). Chosen: about 0.4 and 0.6 mm from the
-// retracted end.
+// The retract stops at ACT_RETRACT_STOP_RAW, about 0.4 mm from the retracted end (chosen). The
+// tracks stay locked while the feedback is above ACT_BRUSH_BACK_MAX_RAW, the brush interlock
+// (safety.h). That limit is 100 raw since D038, about 1.4 mm out: with the actuator still, the
+// feedback read 40-47 raw, with spikes to 65-66 raw while the tracks drove (D037).
 constexpr uint16_t ACT_RETRACT_STOP_RAW = 50;
-constexpr uint16_t ACT_BRUSH_BACK_MAX_RAW = 60;
+constexpr uint16_t ACT_BRUSH_BACK_MAX_RAW = 100;
 static_assert(ACT_RETRACTED_RAW < ACT_RETRACT_STOP_RAW &&
                   ACT_RETRACT_STOP_RAW < ACT_BRUSH_BACK_MAX_RAW &&
                   ACT_BRUSH_BACK_MAX_RAW < ACT_PUSH_STOP_RAW &&
