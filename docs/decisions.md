@@ -1968,6 +1968,15 @@ Option 1:
 - **Turning a track by hand no longer changes its count.** The bench check of the encoders in `README.md` is updated.
 - **The `result` line and the stream** no longer count the roll after a stop.
 - **Needs a flash and one check:** one `start` cycle with `stream on`. The counts must rise during the approach and the back-away, and stay the same during the push, the hold and the retract. The cycle must still end with `cycle,done`.
+- **Check results (2026-11-28, flashed):**
+  1. **Turning a track by hand:** both counts stayed at 0 for about 22 s. Passes.
+  2. **One `start` cycle** (`data/002-brush-overshoot/2026-11-28_72-start-cycle-d036.log`): the counts rose to 241 and 245 in the approach. They stayed there through the push, the hold and the retract, while both sensors restarted again. The counting passes.
+- **The back-away of that cycle aborted** (`cycle,aborted,7,43`):
+  - The left went back 100 counts and stopped, with the right 94 counts back.
+  - The right then stayed at 151 counts for 1.8 s while it was commanded to −50 %, until the 3 s limit (`BACK_AWAY_MAX_MS`) ended the cycle.
+  - The left track is held by the fast motor stop (zero duty, `tracks.cpp`), so the right track alone must turn the robot about it. It likely could not do that at 50 %.
+  - In the five cycles before, the right was 1–4 counts behind when the left stopped, and it finished within one stream line.
+  - The right sensor also faulted during the back-away (code 3). Its restart waited until the robot had stopped, as designed (D026).
 
 ## Template
 
