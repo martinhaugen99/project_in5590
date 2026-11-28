@@ -62,26 +62,21 @@ bool move_actuator(actuator::Motion motion, uint16_t target_raw, uint32_t in_ste
     return false;
 }
 
-// Reverses each track until it has gone back BACK_AWAY_COUNTS. A track whose reverse is refused,
-// because it is back at the start of the path (safety::reverse_allowed()), counts as done.
+// Reverses both tracks until the first has gone back BACK_AWAY_COUNTS, then stops both, so one
+// track never has to turn the robot about the other, braked track (D037). A refused reverse,
+// back at the start of the path (safety::reverse_allowed()), also ends the back-away.
 void update_back_away(uint32_t in_step_ms) {
     if (in_step_ms > config::BACK_AWAY_MAX_MS) {
         finish(false, false);
         return;
     }
-    bool moving = false;
     for (size_t i = 0; i < 2; ++i) {
         const Side side = static_cast<Side>(i);
-        const bool far_enough = back_from_[i] - tracks::counts(side) >= config::BACK_AWAY_COUNTS;
-        if (!far_enough &&
-            tracks::run(side, -config::BACK_AWAY_DUTY_PCT, config::TRACK_LEASE_MS) > 0) {
-            moving = true;
-        } else {
-            tracks::run(side, 0, 0);
+        if (back_from_[i] - tracks::counts(side) >= config::BACK_AWAY_COUNTS ||
+            tracks::run(side, -config::BACK_AWAY_DUTY_PCT, config::TRACK_LEASE_MS) == 0) {
+            finish(true, false);  // stops both tracks
+            return;
         }
-    }
-    if (!moving) {
-        finish(true, false);
     }
 }
 

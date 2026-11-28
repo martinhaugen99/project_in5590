@@ -39,9 +39,10 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D031 | 2026-11-27 | Firmware step 3: no buttons, `start` on the console, arms move while the tracks are stopped | Accepted; the arm part has no use since D032 |
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
-| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036 |
+| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036, back-away by D037 |
 | D035 | 2026-11-28 | Edge threshold raised from 75 to 100 mm | Accepted |
 | D036 | 2026-11-28 | Encoder edges count only while a track has a command | Accepted |
+| D037 | 2026-11-28 | Back-away: both tracks stop together, reverse at 60 % | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -1787,7 +1788,7 @@ Option 2:
 ## D034: Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks
 
 - **Date:** 2026-11-28
-- **Status:** Accepted; the encoders count only while a track has a command since D036. The reverse rule stands
+- **Status:** Accepted; the encoders count only while a track has a command since D036. Since D037, the back-away stops both tracks when the first has gone back 100 counts, at 60 %. The reverse rule stands
 - **Decided by:** Martin
 
 ### Context
@@ -1962,7 +1963,7 @@ Option 1:
 ### Consequences
 
 - **The roll after a reverse stop is not counted either.** After a reverse, the count is then higher than the real remaining path by that roll.
-  - The roll is not measured. It should be smaller than the forward roll after an approach at 72 %, since the reverse runs at 50 %, so the cycle stays on the safe side.
+  - The roll is not measured. It should be smaller than the forward roll after an approach at 72 %, since the reverse runs at a lower duty (50 %, and 60 % since D037), so the cycle stays on the safe side.
   - Many short manual reverse commands could add up, so reverse in one command.
 - **Flash and RAM:** 28,514 bytes (158 bytes left) and 924 bytes.
 - **Turning a track by hand no longer changes its count.** The bench check of the encoders in `README.md` is updated.
@@ -1977,6 +1978,48 @@ Option 1:
   - The left track is held by the fast motor stop (zero duty, `tracks.cpp`), so the right track alone must turn the robot about it. It likely could not do that at 50 %.
   - In the five cycles before, the right was 1–4 counts behind when the left stopped, and it finished within one stream line.
   - The right sensor also faulted during the back-away (code 3). Its restart waited until the robot had stopped, as designed (D026).
+  - Martin: the right track stood still during those 1.8 s, so it was a stall, not a lost encoder signal. Fixed in D037.
+
+## D037: Back-away: both tracks stop together, reverse at 60 %
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The back-away (D034):** after the brush is raised, both tracks reverse at 50 % until each has gone back 100 counts. A track that is done stops, and the other goes on alone.
+- **The abort (D036 check 2):**
+  - The left finished while the right was 94 counts back.
+  - The left track is held by the fast motor stop, so the right had to turn the robot about it. The right track stood still for 1.8 s (Martin), and the 3 s limit ended the cycle with Sad.
+  - In the five cycles before, the right was 1–4 counts behind when the left stopped, and finished within one stream line.
+- **Duty (Martin, 2026-11-28):** 60 % reverses reliably with the brush up, but not with the brush down. The back-away runs with the brush up (step 6 comes first).
+
+### Options
+
+1. Stop both tracks when the first has gone back 100 counts.
+2. Raise the back-away duty, so one track can turn the robot about the other.
+3. Both.
+
+### Choice
+
+Option 3 (Martin):
+- **Stop together:** both tracks stop when the first has gone back `BACK_AWAY_COUNTS` (100). A refused reverse, back at the start of the path (`safety::reverse_allowed()`), also ends the back-away.
+- **Duty:** `BACK_AWAY_DUTY_PCT` goes from 50 to 60 %.
+
+### Reasons
+
+- **No turn about a braked track:** the robot backs straight away, so the stall cannot happen.
+- **More margin to move:** 60 % instead of the lowest reliable duty, with the brush up as in the cycle.
+- **Smaller code:** flash goes down by 26 bytes.
+
+### Consequences
+
+- **The tracks may end a few counts apart:** 6 counts at the abort, 1–4 in the five cycles before. That is a small turn of a few mm.
+- **The roll after the stop is larger at 60 %.** It is not counted (D036), so the count after the back-away is a little higher than the real remaining path. It should still be smaller than the forward roll after the 72 % approach, which is not counted either.
+- **Manual reverse with the brush down** is not reliable at 60 % (Martin). `drive` takes any duty, so use more with the brush down.
+- **Flash and RAM:** 28,488 bytes (184 bytes left) and 924 bytes.
+- **Needs a flash and 3 `start` cycles with `stream on`:** each must end with `cycle,done`, both tracks must stop in the same stream line, and the robot must end about as far from the edge as before (about 135 mm from each track front, D034).
 
 ## Template
 

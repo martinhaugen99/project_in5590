@@ -159,11 +159,13 @@ constexpr uint32_t ACT_LEASE_MS = 50;
 constexpr uint32_t ACT_MOVE_MAX_MS = 3000;
 // How long the brush stays pushed out over the edge. Chosen, for the demo.
 constexpr uint32_t PUSH_HOLD_MS = 1000;
-// Back away: both tracks reverse at this duty until each has gone back this many encoder counts,
-// and never past the start of the approach (safety::reverse_allowed()). Chosen: an approach from
-// the start mark took about 220 counts per track (experiments 001 and 002), and 50 % is the
-// slowest duty that moves the robot reliably (2026-11-22).
-constexpr int8_t BACK_AWAY_DUTY_PCT = 50;
+// Back away: both tracks reverse at this duty, and both stop when the first has gone back this
+// many encoder counts, never past the start of the approach (safety::reverse_allowed(), D037).
+// Chosen: an approach from the start mark took about 220 counts per track (experiments 001 and
+// 002). The duty is 60 % since D037: at 50 %, one track could not turn the robot about the other
+// (D036). The brush is up during the back-away. Martin (2026-11-28): 60 % reverses reliably with
+// the brush up, but not with it down.
+constexpr int8_t BACK_AWAY_DUTY_PCT = 60;
 constexpr int32_t BACK_AWAY_COUNTS = 100;
 constexpr uint32_t BACK_AWAY_MAX_MS = 3000;
 

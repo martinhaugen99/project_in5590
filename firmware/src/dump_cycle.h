@@ -18,7 +18,7 @@ enum class Step : uint8_t {
     HOLD,        // 4: keep the brush out for config::PUSH_HOLD_MS
     RETRACT,     // 5: retract until the feedback falls to config::ACT_RETRACT_STOP_RAW
     BRUSH_UP,    // 6: brush servo to config::BRUSH_UP_US, then wait for it to settle
-    BACK_AWAY,   // 7: reverse both tracks by config::BACK_AWAY_COUNTS
+    BACK_AWAY,   // 7: reverse both tracks until the first has gone config::BACK_AWAY_COUNTS
     DONE,
     ABORTED,
 };
