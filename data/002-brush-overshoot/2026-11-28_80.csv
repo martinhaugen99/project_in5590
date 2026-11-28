@@ -1,0 +1,6 @@
+run,duty_pct,outcome,first_side,t_first_ms,t_total_ms,enc_l,enc_r,gap_left_mm,gap_right_mm,brush_past_edge_mm
+1,80,done,R,846,1092,218,194,74,88,-27
+2,80,done,B,1042,1042,224,224,62,58,-12
+3,80,done,L,992,1038,224,228,60,57,-9
+4,80,done,B,1041,1041,221,224,62,55,-9
+5,80,done,B,1041,1041,223,224,59,58,-9

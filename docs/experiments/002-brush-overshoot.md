@@ -1,10 +1,10 @@
 # 002: Brush stop at the edge (optimization task)
 
-- **Status:** 50, 60 and 70 % measured (the runs of 001 Part B, 2026-11-27). 80, 90 and 100 % planned (D033).
+- **Status:** Done. 50, 60, 70, 72, 80 and 90 % measured; 100 % skipped (Martin: the brush would stop past the edge). Chosen duty: 72 % (see Result).
 - **Decision:** D033 (target and duty range), D025 (the optimization task). README test ladder, step 4
 - **Run by:** Martin
-- **Date:** 2026-11-27
-- **Git commit and dirty flag** (`git rev-parse --short HEAD`, `git status --short`): not recorded for the runs from 001. The firmware was built from uncommitted changes on top of 805a667.
+- **Date:** 2026-11-27 (50–70 %, from 001). The 72, 80 and 90 % runs were reported on 2026-11-28.
+- **Git commit and dirty flag** (`git rev-parse --short HEAD`, `git status --short`): not recorded. The 50–70 % runs used firmware built from uncommitted changes on top of 805a667. The cap of 100 % was committed in 9015aff.
 - **Firmware build:** the full build, `env:leonardo`. From 80 %, the build with `TRACK_MAX_DUTY_PCT = 100` (D033)
 - **Table surface and lighting:** one lab table, the same as 001. The demo uses a similar table.
 
@@ -79,11 +79,25 @@ Save the `result` lines and the ruler values as CSV files in `data/002-brush-ove
 | 6–10 | 60 | 5 × done | R, B, L, B, R | 1337–1729 | −35 to −28 | 78–87 |
 | 11–15 | 70 | 5 × done | R, R, R, R, R | 1186–1287 | −24 to −22 | 70–75 |
 
-**New runs (D033):**
+**New runs (D033):** in the order Martin ran them. Files: `data/002-brush-overshoot/2026-11-28_80.csv`, `..._90.csv` and `..._72.csv`.
 
 | Run | Duty (%) | Outcome | First side | `t_total_ms` | Gap left (mm) | Gap right (mm) | Brush (mm) | Fault lines |
 |---|---|---|---|---|---|---|---|---|
-| | 80 | | | | | | | |
+| 1 | 80 | done | R | 1092 | 74 | 88 | −27 | not watched |
+| 2 | 80 | done | B | 1042 | 62 | 58 | −12 | not watched |
+| 3 | 80 | done | L | 1038 | 60 | 57 | −9 | not watched |
+| 4 | 80 | done | B | 1041 | 62 | 55 | −9 | not watched |
+| 5 | 80 | done | B | 1041 | 59 | 58 | −9 | not watched |
+| 1 | 90 | done | B | 845 | 57 | 52 | −3 | not watched |
+| 2 | 90 | done | B | 795 | 54 | 52 | −2 | not watched |
+| 3 | 90 | done | B | 842 | 57 | 53 | −6 | not watched |
+| 4 | 90 | done | B | 842 | 57 | 57 | −6 | not watched |
+| 5 | 90 | done | B | 796 | 63 | 58 | −11 | not watched |
+| 1 | 72 | done | R | 1187 | 67 | 64 | −16 | not watched |
+| 2 | 72 | done | B | 1338 | 66 | 60 | −13 | not watched |
+| 3 | 72 | done | B | 1289 | 65 | 65 | −15 | not watched |
+| 4 | 72 | done | R | 1285 | 75 | 65 | −21 | not watched |
+| 5 | 72 | done | B | 1141 | 73 | 66 | −20 | not watched |
 
 ## Result
 
@@ -92,10 +106,20 @@ Save the `result` lines and the ruler values as CSV files in `data/002-brush-ove
 | 50 | 5 | −39 / −37.0 / −35 | 0 | 80 | 2353 | yes |
 | 60 | 5 | −35 / −32.0 / −28 | 0 | 78 | 1473 | yes |
 | 70 | 5 | −24 / −23.0 / −22 | 0 | 70 | 1227 | yes |
-| 80 | | | | | | |
-| 90 | | | | | | |
-| 100 | | | | | | |
+| 72 | 5 | −21 / −17.0 / −13 | 1 | 60 | 1248 | yes |
+| 80 | 5 | −27 / −13.2 / −9 | 0 | 55 | 1051 | yes |
+| 90 | 5 | −11 / −5.6 / −2 | 0 | 52 | 824 | yes |
+| 100 | – | skipped | – | – | – | – |
 
-**So far:** the brush stopped before the edge in every run, 22–39 mm short, because the new mounts make the sensors look about 40 mm ahead of the brush (001, Part B findings). 70 % comes closest, 5–8 mm short of the band.
+**Findings**
+- **Every run ended with `done`, and every gap stayed at 52 mm or more.** The stop rule (a gap below 30 mm) never triggered.
+- **The brush moves closer to the edge as the duty rises:** −23 mm at 70 %, −17 at 72 %, −13 at 80 % and −6 at 90 % (means). The brush stays 44–51 mm ahead of the nearer track front in every run.
+- **72 % is centered on the target, but the runs spread too much for the 2 mm band.**
+  - The mean is −17.0 mm, but the runs range from −21 to −13 mm (sd 3.4 mm), so only one of five falls inside −18 to −16.
+  - After a full 20 mm push, the brush would end at −1, 0, 4, 5 and 7 mm. In four of five runs it reaches the edge or goes past it.
+- **Where the spread may come from:**
+  - **Start angle:** at 72 % the two gaps of a run differ by up to 10 mm, against at most 3 mm at 70 %. This suggests less square starts.
+  - **80 % run 1** (−27 mm) has a 14 mm difference between the gaps and a 246 ms square-up. It looks like an angled start; without it, 80 % gives −12 to −9 mm.
+  - **Reading interval:** each sensor gives a new reading every 50 ms (`TOF_TIMING_BUDGET_MS`). At roughly 0.1 m/s (about 13 cm in about 1.25 s at 72 %, from the start mark of about 20 cm), the robot moves roughly 5 mm between two readings. This is an estimate, since the start distance is approximate.
 
-**Chosen duty:**
+**Chosen duty: 72 %.** It has the most runs in the band (1 of 5), as the D033 rule asks, and its mean is closest to −17 mm. It hits the band only now and then, so expect the brush to end between about 1 mm short of the edge and 7 mm past it after the push.
