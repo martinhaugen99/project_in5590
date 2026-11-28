@@ -204,6 +204,8 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
    - Pull the SDA wire of one sensor during `drive B 50 2000`. Its track must stop, and a fault line must print. Plug it back in: the console must print `recovered`.
    - Boot with the 12 V adapter unplugged, then plug it in. Both sensors must print `recovered` within about 1 s.
    - **Watchdog:** `drive B 30 3000`, then at once `face 0`. The draw blocks the loop, so the console must print `watchdog: loop stalled, drivers off` and both tracks must stop. `en 1` to go on.
+   - **USB:** unplug the USB cable during `drive B 30 3000`. Both tracks must stop: the pull-down resistors hold the driver inputs low (`CLAUDE.md`).
+   - **Cut-off switch:** flip it during `drive B 30 3000`. Everything that moves must stop.
    - **Reverse (D034):** `enc reset`, then `drive L -30 500` must be refused. Then `drive L 30 1000`, then `drive L -30 3000`: the track must stop when its count in `stream` is back at 0.
    - **Brush interlocks (D034):** `servo brush 1450`, then `drive B 30 500` must be refused. `servo brush 1270` again. `act extend 300`: `drive B 30 500` must be refused until `act retract` brings `act_raw` to 100 or below.
    - **Dump cycle (D034):** `start`, then pull the board away from both sensors after the brush is down. The console must print `result,done,...`. The actuator must extend to about 1000 raw, hold, retract to about 50, the brush must lift, the tracks must reverse and stop, and the console must print `cycle,done`. Run it again and send `stop` during the push: it must print `cycle,stopped,3,...` and the actuator must stop.
@@ -211,6 +213,8 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
 2. **Floor:** `approach` with no edge in reach. The tracks must stop after 8 s with `result,timeout,...`. Check that `stop` ends a run at once.
 3. **Table with a catch below the edge:** drive straight at the edge with `approach 50`, then 60 and 70. Measure the gap between each track front and the edge (experiment 001, [`docs/experiments/001-edge-calibration.md`](docs/experiments/001-edge-calibration.md)). Do not go faster than a duty that leaves a clear gap.
 4. **Bare table:** approach runs at each duty for the optimization (experiment 002, D025, [`docs/experiments/002-brush-overshoot.md`](docs/experiments/002-brush-overshoot.md)). Measure with a ruler where the brush stops relative to the edge, and the gap in front of each track. The target is the brush 16–18 mm before the edge (D033). The cap is 100 % since D033: test 80, 90 and 100 % in that order, and stop raising the duty once a track gap falls below 30 mm.
+
+**Safety checks on the demo firmware** (2026-11-28, the firmware of commit `8b0b2e9`, run by Martin): the watchdog, reverse, brush interlock, USB and cut-off switch checks of step 1 all passed.
 
 The result line is `result,<outcome>,<duty_pct>,<first_side>,<t_first_ms>,<t_total_ms>,<enc_l>,<enc_r>`:
 - **outcome:** `done`, `timeout`, `square_timeout`, `sensor` (a sensor stopped delivering readings), `interlock`, or `stopped` (`stop` or `en 0`).
