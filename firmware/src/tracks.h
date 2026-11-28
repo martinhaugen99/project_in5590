@@ -35,8 +35,9 @@ void update(uint32_t now_ms);
 // Commanded duty in percent (-100 to 100).
 int8_t duty(Side side);
 
-// Encoder counts since the last reset. The encoders have no phase B, so the sign of each
-// count comes from the direction of the last nonzero command.
+// Encoder counts since the last reset. The encoders have no phase B, so the sign of each count
+// comes from the command of the track. Edges count only while the track has a nonzero command
+// (D036): the roll after a stop, and false edges while it is stopped, are not counted.
 int32_t counts(Side side);
 void reset_counts();
 

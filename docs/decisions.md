@@ -39,8 +39,9 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D031 | 2026-11-27 | Firmware step 3: no buttons, `start` on the console, arms move while the tracks are stopped | Accepted; the arm part has no use since D032 |
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
-| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted |
+| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036 |
 | D035 | 2026-11-28 | Edge threshold raised from 75 to 100 mm | Accepted |
+| D036 | 2026-11-28 | Encoder edges count only while a track has a command | Accepted |
 
 ## D001: Host-side Python tooling
 
@@ -1786,7 +1787,7 @@ Option 2:
 ## D034: Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted; the encoders count only while a track has a command since D036. The reverse rule stands
 - **Decided by:** Martin
 
 ### Context
@@ -1867,7 +1868,13 @@ All values are in `firmware/include/config.h`, with their sources.
   - **Sensor restarts:** in all five runs, both sensors faulted during the retract, and in none during the push or the hold. Nine of the ten faults were code 2 with the sensor back at 0x29, so the sensor had restarted. In runs 3–5, both sensors restarted within the same 100 ms, which points to something they share (the 3.3 V supply, the ground or the wiring path), not to one cable. Eight of the ten faults came at 177–451 raw, about 3–8 mm before the retracted end. Martin hears a noise from the actuator at about that point.
   - **Both sensors recovered** about 350 ms after the retract ended, before the back-away started. The reverse does not need the sensors, so the cycles still ended with `done`.
   - **False encoder counts:** while both tracks were stopped, the counts rose by 5–130 per track between the end of the hold and the start of the back-away (run 3 left: 290 to 420). The robot did not move. In every run, the left sensor came back over the table after 76–87 counts of reverse, with or without the extra counts. During the push and the hold, the counts did not change.
-  - **What the false counts do:** they make the counted path longer than the real one. The back-away counts its 100 counts from its own start, so it is not affected. A manual reverse after a cycle could go farther back than the robot drove, which breaks the reverse rule of `CLAUDE.md`. The next approach resets the counts.
+  - **What the false counts do:** they make the counted path longer than the real one. The back-away counts its 100 counts from its own start, so it is not affected. A manual reverse after a cycle could go farther back than the robot drove, which breaks the reverse rule of `CLAUDE.md`. The next approach resets the counts. Fixed in D036.
+  - **The restarts are not fixed for the demo** (Martin, 2026-11-28): there is no time to take the robot apart to solder capacitors (D026, option 1). They are accepted because:
+    - the tracks are locked while the actuator moves (the brush interlock)
+    - a faulted sensor counts as no table, which only refuses forward driving
+    - the firmware restarts a sensor only while nothing moves (D026)
+    - the reverse of the back-away does not need the sensors
+  - **The worst case so far** would be a sensor still restarting at the next `start`. The approach would then be refused, and the cycle would end with Sad.
 
 ## D035: Edge threshold raised from 75 to 100 mm
 
@@ -1914,9 +1921,53 @@ Option 2: `EDGE_TABLE_MAX_MM = 100` in `firmware/include/config.h`.
 - **D023:** the 75 mm threshold is superseded.
 - **Experiment 001:** its pass criteria and results at 75 mm stay as history.
 - **Check results (2026-11-28, flashed with the 100 mm threshold):**
-  1. **Past the edge** (001 run 6): left 903–920 mm, right 156–182 mm, every status 0, no table in every line. Passes, with 56 mm of margin on the right. In run 3 the right read 597–647 mm. What sat below the right sensor this time is not recorded.
+  1. **Past the edge** (001 run 6): left 903–920 mm, right 156–182 mm, every status 0, no table in every line. Passes, with 56 mm of margin on the right. In run 3 the right read 597–647 mm. There was no catch: both sensors had a free view to the floor (Martin). The right sensor is mounted properly, and the cause of its lower readings is not known. Martin accepts the 56 mm margin.
   2. **On the table** (001 run 7): `tof` shows table on both sides. The stream reads left 64–70 mm and right 62–67 mm, so the margin is 30 mm. Passes.
   3. **Five `start` cycles** (002, re-check after D035): all `cycle,done`. Martin reports the brush at the correct distance, 16–18 mm before the edge, in each run. Passes. The logs also show sensor restarts and false encoder counts during the retract (D034).
+
+## D036: Encoder edges count only while a track has a command
+
+- **Date:** 2026-11-28
+- **Status:** Accepted
+- **Decided by:** Martin
+
+### Context
+
+- **The reverse rule (D034):** a track may reverse only while its count is above 0, and the approach resets the counts when driving starts. So the count must never be larger than the real path.
+- **The encoders** have phase A only. Each edge added the sign of the last nonzero command (`tracks.cpp`), also while the track was stopped.
+- **Five cycles on 2026-11-28 (D034):** with the tracks stopped and the robot still, the counts rose by 5–130 per track during the retract. A manual reverse after a cycle could then go farther back than the robot drove.
+- **The cause** (noise or vibration from the actuator) is not fixed for the demo (D034).
+- **Flash:** 206 bytes free.
+
+### Options
+
+1. Count edges only while the track has a nonzero command.
+2. Ignore edges while the actuator moves.
+3. Count while the track has a command, and for a short time after it stops, so the roll after a stop still counts.
+
+### Choice
+
+Option 1:
+- Each edge adds +1 or −1 while the track has a command, and 0 while it is stopped.
+- Every path that stops a track sets it to 0: `run()` with duty 0 or a refused command, `stop()`, and `update()` when the lease ends or the gate stops the track.
+- After a boot it starts at 0.
+- The motor watchdog turns the drivers off without changing the command, so the edges count until `update()` ends the lease, within 50 ms.
+
+### Reasons
+
+- **Covers every false edge on a stopped track,** whatever its source: the actuator, a servo, or a hand on the track. Option 2 covers the actuator only.
+- **The smallest change:** 48 bytes of flash and no RAM. Option 3 needs a stop time per track and more code, and the faces still need flash.
+- **On the safe side for the approach:** the forward roll after the approach stops, 15–22 counts in the five cycles, is no longer counted. The counted path is then shorter than the real one.
+
+### Consequences
+
+- **The roll after a reverse stop is not counted either.** After a reverse, the count is then higher than the real remaining path by that roll.
+  - The roll is not measured. It should be smaller than the forward roll after an approach at 72 %, since the reverse runs at 50 %, so the cycle stays on the safe side.
+  - Many short manual reverse commands could add up, so reverse in one command.
+- **Flash and RAM:** 28,514 bytes (158 bytes left) and 924 bytes.
+- **Turning a track by hand no longer changes its count.** The bench check of the encoders in `README.md` is updated.
+- **The `result` line and the stream** no longer count the roll after a stop.
+- **Needs a flash and one check:** one `start` cycle with `stream on`. The counts must rise during the approach and the back-away, and stay the same during the push, the hold and the retract. The cycle must still end with `cycle,done`.
 
 ## Template
 

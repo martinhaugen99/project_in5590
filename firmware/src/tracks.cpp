@@ -23,7 +23,10 @@ Track tracks_[2] = {
 // Written by the encoder interrupts, read by the main loop with interrupts off, since a
 // 32-bit access takes several instructions on the 8-bit AVR.
 volatile int32_t counts_[2] = {0, 0};
-volatile int8_t direction_[2] = {1, 1};
+// What one encoder edge adds: +1 or -1 while the track has a command, and 0 while it is stopped,
+// so edges from noise or vibration on a stopped track are not counted (D036). A one-byte write
+// needs no interrupt lock.
+volatile int8_t direction_[2] = {0, 0};
 bool driver_enabled_ = false;
 
 void on_left_edge() {
@@ -114,11 +117,7 @@ uint32_t run(Side side, int8_t duty_percent, uint32_t run_ms) {
         used_ms = 0;
     }
 
-    if (clamped > 0) {
-        direction_[i] = 1;
-    } else if (clamped < 0) {
-        direction_[i] = -1;
-    }
+    direction_[i] = clamped > 0 ? 1 : (clamped < 0 ? -1 : 0);
     track.duty = clamped;
     track.running = clamped != 0;
     track.stop_at_ms = millis() + used_ms;
@@ -128,7 +127,9 @@ uint32_t run(Side side, int8_t duty_percent, uint32_t run_ms) {
 }
 
 void stop() {
-    for (Track& track : tracks_) {
+    for (size_t i = 0; i < 2; ++i) {
+        Track& track = tracks_[i];
+        direction_[i] = 0;
         track.duty = 0;
         track.running = false;
         write_duty(track, 0);
@@ -141,6 +142,7 @@ void update(uint32_t now_ms) {
         Track& track = tracks_[i];
         const bool expired = static_cast<int32_t>(now_ms - track.stop_at_ms) >= 0;
         if (track.running && (expired || !allowed(static_cast<Side>(i), track.duty))) {
+            direction_[i] = 0;
             track.duty = 0;
             track.running = false;
             write_duty(track, 0);

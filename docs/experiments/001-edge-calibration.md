@@ -194,7 +194,7 @@ Run 3 is the basis. Runs 1 and 2 stay as history: the right sensor sat loose in 
   - D035 raised the threshold to 100 mm for more margin. The pass criteria and results above use 75 mm.
 - **Runs 6 and 7 (threshold 100 mm, brush at 1270 µs):**
   - On the table, the largest reading is 70 mm, a margin of 30 mm.
-  - Past the edge, the right reads only 156–182 mm, against 597–647 mm in run 3 (brush at 1500 µs). That leaves a margin of 56 mm to 100 mm. What sat below the right sensor in run 6 is not recorded.
+  - Past the edge, the right reads only 156–182 mm, against 597–647 mm in run 3 (brush at 1500 µs). That leaves a margin of 56 mm to 100 mm. There was no catch: both sensors had a free view to the floor (Martin). The right sensor is mounted properly, and the cause of its lower readings is not known. Martin accepts the margin.
   - With the brush up at 1450 µs, the left reads 95–101 mm on the table, so it flickers around 100 mm. That has no effect, since forward driving needs the brush at 1270 µs (D034).
 
 | Item | Value | Pass |
