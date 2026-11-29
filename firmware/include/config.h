@@ -45,8 +45,8 @@ constexpr uint16_t BUCKET_SERVO_MAX_US = 2250;
 // --- Display ---------------------------------------------------------------------------------
 // The head holds the display turned, so the text must be rotated 90° clockwise (D009). In
 // Adafruit ILI9341 1.7.0, setRotation() takes 0-3, and rotations 1 and 3 give a canvas of
-// 320 x 240 pixels (Adafruit_ILI9341.cpp). The library does not say which way each step turns,
-// so 1 is a first guess: set 3 if the text is upside down on the robot (D031).
+// 320 x 240 pixels (Adafruit_ILI9341.cpp). 1 reads correctly in the head (checked on the robot
+// on 2026-11-28, D034). Set 3 if the display is ever mounted the other way up (D031).
 constexpr uint8_t DISPLAY_ROTATION = 1;
 
 // --- Motor and actuator direction -------------------------------------------------------------
@@ -106,8 +106,8 @@ constexpr uint16_t EDGE_TABLE_MAX_MM = 100;
 // A reading older than this counts as "no table". Chosen: three timing budgets.
 constexpr uint32_t EDGE_STALE_MS = 3 * TOF_TIMING_BUDGET_MS;
 // Speed cap for every track command. Raised from 70 to 100 % in D033: experiment 001 left gaps of
-// 70-75 mm in front of the tracks at 70 % (2026-11-27). Experiment 002 tests 80, 90 and 100 % in
-// that order, and stops raising the duty once a track gap falls below 30 mm.
+// 70-75 mm in front of the tracks at 70 % (2026-11-27). Experiment 002 tested 80 and 90 %, with
+// track gaps of at least 52 mm, and skipped 100 %.
 constexpr int8_t TRACK_MAX_DUTY_PCT = 100;
 // Default duty of `start` and of `approach` without a duty: 72 %, chosen in experiment 002 (D033).
 // The brush stopped at a mean of 17 mm before the edge (range 13-21 mm), and the track gaps

@@ -75,8 +75,9 @@ bool turn_allowed() {
 }
 
 bool bucket_may_move() {
-    // The arms carry no bucket (D030), so the edge-sensor check is gone. Until experiment 003 has
-    // measured the arm limits, the arms move only while both tracks are stopped (D031).
+    // The arms carry no bucket (D030), so the edge-sensor check is gone. The arm limits are not
+    // measured (experiment 003 is cancelled, D032), so the arms move only while both tracks are
+    // stopped (D031).
     return tracks_stopped();
 }
 

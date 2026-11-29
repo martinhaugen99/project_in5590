@@ -1,6 +1,7 @@
 // Actuonix PQ12-100-12-P linear actuator (brush push) on L293D U3, with the potentiometer
 // wiper on A0. The -P model has no limit switches (PQ12 datasheet), so it only jogs in short,
-// timed steps. Soft end limits come later, from the measured end positions.
+// timed steps. The dump cycle stops the push and the retract at measured feedback values
+// (config::ACT_PUSH_STOP_RAW and config::ACT_RETRACT_STOP_RAW, D034).
 #pragma once
 
 #include <Arduino.h>
