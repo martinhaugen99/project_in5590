@@ -299,10 +299,3 @@ Each run gets its own folder, `outputs/<name>/<date>_<time>/` (or `multirun/<nam
 | `experiment.log` | The run log |
 
 `outputs/` and `multirun/` are not committed. Each experiment report in `docs/experiments/` names its run folder and copies the key results. Sweep over parameters, not over `name`: `name` is part of the folder path, so sweeping it splits the runs across folders.
-
-## TODO Sunday 29.11
-
-- Fix the changelog for delivery, only supposed to deliver an MD file, so only links.
-- Try to implement a turn command
-- Test longer distances, and reversing to the full starting point
-- Documentation, both this repo and project 2 repo on the poster
