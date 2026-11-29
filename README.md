@@ -2,6 +2,40 @@
 
 M.A.T.S (Mechanized Assistant for Tabletop Sanitation) is a small animatronic robot on tracks that cleans a desk, built for IN5590 (Rapid Prototyping of Robotic Systems) at UiO. It pushes debris with a brush to the table edge and over it. A face on a display shows what it is doing and what it needs, and it must never drive off the table. This repository holds the CAD, electronics, firmware, host-side tools and documentation.
 
+## Results
+
+The demo build (tag `demo-2026-11-30`) runs a full dump cycle on `start`, backs away to where it started, and turns in place on `turn <deg>`. The changes since Project part 1 and 2 are listed in [`CHANGELOG.md`](CHANGELOG.md).
+
+### The dump cycle
+
+<img src="docs/figures/dump_cycle.gif" width="480" alt="M.A.T.S on a lab table runs one dump cycle: it drives to the table edge, pushes the brush over the edge, pulls it back and backs away, while the face changes from Neutral to Working to Happy.">
+
+*One dump cycle at real speed (10.5 s). After `start`, the face changes from Neutral to Working. The robot lowers the brush, drives to the edge at 72 % and squares up, pushes the brush over the edge with the linear actuator, holds it for 1 s and pulls it back. Then it raises the brush, backs away along its own path and shows Happy (D034, D040).*
+
+<img src="docs/figures/dump_cycle_push.png" width="480" alt="Close-up of M.A.T.S at the table edge with the brush pushed out over the edge and the Working face on the display.">
+
+*The brush pushed out over the table edge, 4.5 s into the cycle.*
+
+### Optimization: where the brush stops
+
+<img src="docs/figures/002_brush_stop.png" width="720" alt="Two panels against the approach duty from 50 to 90 percent. Top: the brush stops closer to the edge as the duty rises, from a mean of 37 mm before the edge at 50 percent to 5.6 mm at 90 percent; the mean at 72 percent, 17.0 mm, lies in the 16 to 18 mm target band. Bottom: the smaller track gap falls from about 87 mm to about 54 mm, and stays above 50 mm in every run.">
+
+- **Target:** the brush stops 16–18 mm before the edge, so that the 20 mm push of the actuator moves it just past the edge. Both track gaps must stay above 0 (D033).
+- **Result:** 72 % was chosen. The brush stops on average 17.0 mm before the edge, with single runs from 13 to 21 mm, and the smaller track gap is at least 60 mm ([experiment 002](docs/experiments/002-brush-overshoot.md)).
+- **The tracks stay on the table:** the smallest gap in all 30 runs is 52 mm, at 90 %.
+- **The plot** is made from the raw data in `data/` with `uv run python -m mats.figures`. The numbers per duty are in the Result table of experiment 002.
+
+### Back-away and turn
+
+- **Back-away:** the robot reverses until the first track is back where the approach started (D040, D042).
+- **Turn:** `turn 360` turns the robot 360° within a couple of degrees, and `turn 90` and `turn -90` within 10°, judged by eye on the lab table ([experiment 004](docs/experiments/004-turn-calibration.md), D041, D042).
+- **More than one line:** in `start`, `turn 90`, `start`, the robot cleaned both parts of the table without being moved by hand.
+
+### Safety and faces
+
+- **Safety checks on the demo build:** the watchdog, the refused reverse, the brush interlock, the loose USB cable and the cut-off switch, also during a turn. All passed on 2026-11-29 (see the [test ladder](#edge-approach-test-ladder-step-2)).
+- **Faces:** seven static faces, one color per state. See [Faces](#faces-d039) for each face and when it is shown.
+
 ## Repository layout
 
 ```
@@ -47,6 +81,7 @@ uv run ruff check --fix .          # lint and sort imports
 uv run mypy                        # type check (strict)
 uv run pytest -q                   # run tests
 uv run pre-commit run --all-files  # run every hook on all tracked files
+uv run python -m mats.figures      # redraw the result plot from data/
 ```
 
 ## Adding dependencies
