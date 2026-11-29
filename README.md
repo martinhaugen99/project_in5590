@@ -33,8 +33,65 @@ The demo build (tag `demo-2026-11-30`) runs a full dump cycle on `start`, backs 
 
 ### Safety and faces
 
-- **Safety checks on the demo build:** the watchdog, the refused reverse, the brush interlock, the loose USB cable and the cut-off switch, also during a turn. All passed on 2026-11-29 (see the [test ladder](#edge-approach-test-ladder-step-2)).
+- **Safety checks on the demo build:** the watchdog, the refused reverse, the brush interlock, the loose USB cable and the cut-off switch, also during a turn. All passed on 2026-11-29 (see the [test ladder](#test-ladder)).
 - **Faces:** seven static faces, one color per state. See [Faces](#faces-d039) for each face and when it is shown.
+
+## Future work
+
+The demo build meets the Must goals for the dump cycle and edge safety, but not every goal of the Part 1 plan ([Deliverable 1](docs/261024_deliverable-1_draft-v7.md), Section 2). [`CHANGELOG.md`](CHANGELOG.md) gives the status of each Part 1 goal. A board with more memory comes first, since most of the other items need flash that the Leonardo does not have.
+
+### A board with more memory
+
+- **Why:** the firmware uses 28,638 of 28,672 bytes of flash, so 34 bytes are left (D041). Faces drawn from shapes did not fit (D039), and the IMU was dropped because the Leonardo has no free serial input (D020). D4 is damaged, and the bootloader drives the left XSHUT on D13 up to 5 V (D029). The 5 V logic also needs resistor dividers for the display and leaves little noise margin on the I2C bus of the 3.3 V edge sensors (D020, D026).
+- **What it allows:** animated faces, the IMU, a stall check, the reactions and autonomous cleaning (below).
+- **Candidates,** to compare in a decision entry before anything is requested from the faculty. The values are from the official product pages:
+  - [Arduino Nano ESP32](https://docs.arduino.cc/hardware/nano-esp32/): course equipment. A u-blox NORA-W106 module with an ESP32-S3, 16 MB of flash, Wi-Fi and Bluetooth, and 3.3 V logic (D004). It was replaced because it had too few pins (D020), so it needs an I/O expander or a leaner pin map.
+  - [Arduino UNO Q](https://docs.arduino.cc/hardware/uno-q/): course equipment. An STM32U585 microcontroller (Arm Cortex-M33 at up to 160 MHz, 2 MB of flash, 786 kB of SRAM) for the control loop, and a Qualcomm Dragonwing QRB2210 (quad-core Arm Cortex-A53 at 2.0 GHz) that runs Debian Linux and could also run the camera.
+  - [Arduino Mega 2560 Rev3](https://docs.arduino.cc/hardware/mega-2560/): an ATmega2560 at 16 MHz, with 54 digital I/O pins (15 with PWM), 16 analog inputs and 4 hardware UARTs, so the IMU gets its own serial port. It is in the same AVR family as the Leonardo, so the firmware port is the smallest, but the logic levels must be checked against the 3.3 V parts. It is not in the lab (D026).
+- **Order:** the new pin map goes on the wiring sheets first (D015), then `pins.h` and the firmware port, as in D020.
+
+### Bucket and arms (Part 1 goals 1 and 4)
+
+- **The buzz:** the arm servo buzzes at every pulse, also without the arms (D032). Take it out of gear and send pulses. If it is quiet, look at the gears and the rod. If it still buzzes, replace it.
+- **More torque at the rod:** neither servo could lift the bucket (D028, D030), and the 20:10 gears give the rod at most half of the servo torque (D019). Options: a stronger servo, a lighter bucket, a counterweight behind the arm pivot (Deliverable 1, risk table), or a body with room for a larger rod gear. Measure the stall current: the BEC budget allows at most 2.68 A for this servo (D028).
+- **Arm limits and animations:** run [experiment 003](docs/experiments/003-arm-limits.md), then add the arm poses and animations of D030.
+- **The bucket:** then the Part 1 tests: reach past the edge, an upright bucket, removable with one hand, and no tipping with a full bucket. The push starts only when both edge sensors see the bucket (D008).
+
+### Collection rate (Part 1 goal 6)
+
+The original optimization task: the share of a weighed amount of spread debris that is collected, at least 80 % by mass after tuning (D003, D022). Without the bucket it needs a new measure (D030), for example the debris mass that lands in a catch below the edge divided by the mass spread. The catch must sit more than about 30 mm below the table top, or the edge sensors read it as table (D035). Tune the approach duty, the push length and the brush height (Deliverable 1, Section 3).
+
+### Faces and reactions (Part 1 goals 5 and 8)
+
+- **Animations:** the Part 1 plan asks for animations with anticipation and slow in and slow out (Deliverable 1, Inspiration). A full-screen draw blocks the loop for at least 154 ms on the Leonardo (D020), so draw only the parts that change, in small pieces between control ticks.
+- **Recognition test:** at least 10 people outside the group name each state from a list of the seven (D009). `face 0-6` in a random order works for it today (D039).
+- **Reactions:** Angry when a track is driven but its encoder shows no motion, Scared when the reflex stops the robot at an edge it did not plan to approach, and Surprised when the robot is picked up (with an IMU, D010).
+
+### Safety and robustness (Part 1 goal 2)
+
+- **Stall check:** stop a track whose encoder shows no motion while it is driven. It was planned to protect the driver chips (D006), but the firmware has none, so a stalled track makes the robot pivot about it (D040, D041).
+- **Sensor restarts:** both edge sensors restart during the retract and at the start of a turn (D034, D042). Fit the hardware of D026: C1–C4 and R4–R9 (drawn on sheet 02, not fitted), a 0.1 µF capacitor at each track motor, a bulk capacitor, twisted sensor cables and one ground point. Then run the scope test of D026, and add an I2C level shifter if the restarts remain (D026, option 3).
+- **XSHUT on D13:** a Schottky diode, so the bootloader cannot drive the left sensor to 5 V (D029). A new board removes the problem.
+- **Edge sensors with the brush up:** with the brush up, the right sensor cannot tell the table from the edge (experiment 001), so `turn` checks no edge (D041). Sensor mounts that do not move with the brush arm would let the turn keep the edge gate.
+- **Part 1 tests that were not run:** approaches at 45° and on three tables, 10 of 10 per speed; stopping distance versus speed; 10 dump cycles in a row.
+- **Tipping check in CAD** with weighed masses. [`docs/cad_parameters.md`](docs/cad_parameters.md) has no masses yet.
+
+### Driving and autonomous cleaning (Part 1 goals 3 and 7)
+
+- **Track speed control:** the tracks run at a fixed duty without feedback, and in a turn the left track counted 1.1–1.7 times as much as the right (D042). Speed control from the encoders would make both tracks equal, and would help the 1 m test along a taped line, which was not run.
+- **Autonomous cleaning:** repeat the dump cycle, the back-away and a turn along different edges, for 5 minutes on each of three tables with no fall. It needs the stall check and a turn that checks its corners (above).
+- **A tighter brush stop:** at 72 % the brush stops 13–21 mm before the edge, against the 16–18 mm target (experiment 002). Each sensor gives a new reading every 50 ms, about 5 mm of travel. The sensor accepts 10–200 ms (`TOF_TIMING_BUDGET_MS` in `firmware/include/config.h`), so a shorter budget may narrow the spread. Run experiment 002 again after the change.
+- **Mechanics:** the brush arm still tilts a little when it is raised (`CHANGELOG.md`), and the CAD model still holds the Nano ESP32 and the IMU ([`cad/README.md`](cad/README.md)).
+
+### Camera (Part 1 goal 9, Could)
+
+A Raspberry Pi 5 with a Raspberry Pi camera to find dirty spots (D004, `bom.csv` item 21). Two processors then need the protocol rules in `CLAUDE.md`: framed messages with a checksum, a `HELLO` message with the protocol version, and one shared message definition with a host-side test. With an UNO Q, the camera code could run on its Linux side instead of a second board.
+
+### Tools and traceability
+
+- **Experiment logger:** experiments 001, 002 and 004 have no recorded git commit. A host-side command that saves the console stream together with the commit and the dirty flag, through the Hydra entry point in `src/mats/experiment.py`, would make every run traceable (D002).
+- **Host tests for the firmware logic:** the edge gate, the interlocks and the cycle steps with `pio test` on the laptop, as planned in D013.
+- **Without the cable:** a wireless console and a battery. The lease and the motor watchdog must still stop the motors when the link drops, and the battery rules in `CLAUDE.md` ("Safety") apply.
 
 ## Repository layout
 
@@ -42,13 +99,15 @@ The demo build (tag `demo-2026-11-30`) runs a full dump cycle on `start`, backs 
 project_in5590/
 ├── cad/                # SolidWorks source (structure and lock workflow: cad/README.md)
 ├── configs/            # Hydra configs for experiments
-├── docs/               # Deliverables, decisions, experiment reports
-├── electronics/        # Wiring schematic and datasheets
+├── data/               # Raw experiment data: CSV files and console logs
+├── docs/               # Deliverables, decisions, experiment reports, figures
+├── electronics/        # WireViz wiring sheets, schematic and datasheets
 ├── firmware/           # Robot firmware for the Arduino Leonardo (PlatformIO, C++)
-├── print/              # Print settings for the printed parts
+├── print/              # STL files and print settings for the printed parts
 ├── src/mats/           # Host-side Python package (experiments, analysis, tools)
 ├── tests/              # Host-side tests (pytest)
 ├── bom.csv             # Bill of materials
+├── CHANGELOG.md        # Changes since Project part 1 and 2
 ├── pyproject.toml      # Python project, dependencies and tool settings
 ├── uv.lock             # Exact versions of every Python package (committed)
 ├── .python-version     # Python version used by uv (3.13)
@@ -56,7 +115,7 @@ project_in5590/
 └── CLAUDE.md           # Project rules for coding agents
 ```
 
-More folders, such as `data/`, are added when they are needed.
+The other folders in the layout of `CLAUDE.md`, such as `software/` for the camera, are added when they are needed.
 
 The software that runs the robot is the firmware in `firmware/`, written in C++. It runs on an Arduino Leonardo (D020). The Python package in `src/mats/` only holds host-side tools for experiments on the laptop.
 
@@ -97,7 +156,7 @@ Both commands update `pyproject.toml` and `uv.lock`. Commit both files together.
 
 The firmware runs on the Arduino Leonardo (D020) and is built with [PlatformIO](https://docs.platformio.org/), which `uv sync` installs into the project environment (D013). The pins and every wire are drawn in the WireViz sheets in `electronics/wiring/` (D015), and `firmware/include/pins.h` must match them. Render a sheet with `uv run wireviz -f s electronics/wiring/<sheet>.yml`, which needs Graphviz (`brew install graphviz`). `electronics/wiring/Project_wiring-diagram.svg` is an overview drawn in draw.io. It is not the source of truth, and on 2026-11-26 it differs from the sheets (for example in the XSHUT pins), so wire from the sheets.
 
-**Step 2: edge gate and edge approach (D023).** A serial console tests each part on its own and starts the edge approach for the optimization task (D025). The edge gate is always on: a track drives forward only while the edge sensor ahead of it sees the table. Reverse was refused until D034. A motor watchdog in a timer interrupt turns the drivers off if the control loop stalls for about 51 ms while anything moves (D024). An edge sensor that fails three polls in a row is faulted, which stops its track, and the firmware restarts it while nothing moves (D026). The rest of the dump cycle (push the debris over the edge, pull the brush back, back away) comes later.
+**Step 2: edge gate and edge approach (D023).** A serial console tests each part on its own and starts the edge approach for the optimization task (D025). The edge gate is always on: a track drives forward only while the edge sensor ahead of it sees the table. Reverse was refused until D034. A motor watchdog in a timer interrupt turns the drivers off if the control loop stalls for about 51 ms while anything moves (D024). An edge sensor that fails three polls in a row is faulted, which stops its track, and the firmware restarts it while nothing moves (D026). Step 4 added the rest of the dump cycle (push the debris over the edge, pull the brush back, back away, D034).
 
 **Step 3 (D031):**
 - **No buttons:** the robot has none. `start` on the console is the start trigger, and `stop` and the cut-off switch stop it.
@@ -145,7 +204,7 @@ Format the C++ code with `uv run clang-format -i firmware/src/*.cpp firmware/src
 |---|---|
 | `help` | List the commands |
 | `stream on` / `stream off` | CSV status lines every 100 ms, for logging. The last three columns are `table_l`, `table_r` (1 = the sensor sees the table) and `run` (approach state: 0 idle, 1 starting, 2 driving, 3 squaring, 4 done, 5 aborted) |
-| `en 1` / `en 0` | Enable or disable both L293D chips (tracks and actuator share the enable pin). `en 0` also ends an approach run |
+| `en 1` / `en 0` | Enable or disable both L293D chips (tracks and actuator share the enable pin). `en 0` also ends a dump cycle, a turn or an approach run |
 | `stop` | End a dump cycle or an approach run, stop the tracks and the actuator, and disable the drivers. The servos keep their pulses |
 | `start` | Run the dump cycle (D034), the start trigger (D031). Needs `en 1`. Prints `cycle,start` and one `cycle,...` line at the end |
 | `approach [duty]` | Edge approach at 1–100 % (default 72 %, experiment 002): both tracks drive forward, and each stops for good when its sensor stops seeing the table. Prints one `result` line at the end (below) |
@@ -231,7 +290,7 @@ Do these in order, with the tracks off the ground and a hand near the cut-off sw
 
    **Spot check with the brush at 1270 µs (2026-11-28, experiment 001 run 4):** left 64–72 mm, right 60–67 mm, but 4 of 148 right lines read "no table" (511 mm, or status 6) while standing still. After new sensor cables (run 5): left 66–71 mm, right 60–66 mm, and no bad lines in 176. D035 raised the threshold from 75 to 100 mm for more margin on the table. All three D035 checks passed after flashing: past the edge, with a free view to the floor, the readings are at least 156 mm (right); on the table, at most 70 mm; and five `start` cycles stopped the brush 16–18 mm before the edge. During the retract, both sensors restart and the encoder counts rise while the tracks are stopped (D034). The restarts are accepted for the demo. D036 stops the counting while a track is stopped. After flashing it, the counts stayed the same during the push, the hold and the retract. In that cycle, the back-away aborted: the right track stalled at −50 % after the left had stopped (D036). Since D037, both tracks stop when the first has gone back 100 counts, and the back-away runs at 60 %. 60 % is not reliable for reverse with the brush down. Three cycles after flashing D037 ended with `cycle,done`, with both tracks stopping together. The actuator feedback spiked to 65–66 raw twice while the tracks drove, above the 60 raw of the brush interlock (D037). D038 raised that limit to 100 raw, and the cycle after flashing it ended with `cycle,done`. The arm limits (experiment 003) are cancelled (D032).
 
-### Edge approach test ladder (step 2)
+### Test ladder
 
 Each step needs the one before it to pass. Keep a hand at the cut-off switch, the arm servo unplugged (D032), and the actuator fully retracted (`act_raw` at most 100, D038). Send `servo brush 1270` first: forward needs the brush down (D034).
 
@@ -242,12 +301,12 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
    - Pull the SDA wire of one sensor during `drive B 50 2000`. Its track must stop, and a fault line must print. Plug it back in: the console must print `recovered`.
    - Boot with the 12 V adapter unplugged, then plug it in. Both sensors must print `recovered` within about 1 s.
    - **Watchdog:** `drive B 30 3000`, then at once `face 0`. The draw blocks the loop, so the console must print `watchdog: loop stalled, drivers off` and both tracks must stop. `en 1` to go on.
-   - **USB:** unplug the USB cable during `drive B 30 3000`. Both tracks must stop: the pull-down resistors hold the driver inputs low (`CLAUDE.md`).
+   - **USB:** unplug the USB cable during `drive B 30 3000`. Both tracks must stop: R2 holds MOTOR_ENABLE low, so both L293D chips turn off. The input pull-downs R4–R9 on sheet 02 are not fitted on the robot (D026).
    - **Cut-off switch:** flip it during `drive B 30 3000`. Everything that moves must stop.
    - **Reverse (D034):** `enc reset`, then `drive L -30 500` must be refused. Then `drive L 30 1000`, then `drive L -30 3000`: the track must stop when its count in `stream` is back at 0.
    - **Brush interlocks (D034):** `servo brush 1450`, then `drive B 30 500` must be refused. `servo brush 1270` again. `act extend 300`: `drive B 30 500` must be refused until `act retract` brings `act_raw` to 100 or below.
    - **Dump cycle (D034):** `start`, then pull the board away from both sensors after the brush is down. The console must print `result,done,...`. The actuator must extend to about 1000 raw, hold, retract to about 50, the brush must lift, the tracks must reverse until the first count in `stream` is back at 0 (D040), and the console must print `cycle,done`. Run it again and send `stop` during the push: it must print `cycle,stopped,3,...` and the actuator must stop.
-   - **Turn (D041):** with `stream on`, `turn 90`: the face shows Surprised, the left track reverses and the right drives forward, and both stop at about 255 counts each, with `cycle,done` and Neutral. `turn -90` turns the other way. `stop` during `turn 360` must print `cycle,stopped,8,...`. Unplugging the USB and flipping the cut-off switch during `turn 360` must stop both tracks. `act extend 300`, then `turn 90`, must print `cycle,aborted,8,...` and show Sad, with no track moving; retract afterwards. After a turn, `drive L -30 500` must be refused. `turn 0`, `turn 400` and `turn x` print the usage line.
+   - **Turn (D041):** with `stream on`, `turn 90`: the face shows Surprised, the left track reverses and the right drives forward, and both stop at about 324 counts each (90 × 1,296 / 360, experiment 004), with `cycle,done` and Neutral. `turn -90` turns the other way. `stop` during `turn 360` must print `cycle,stopped,8,...`. Unplugging the USB and flipping the cut-off switch during `turn 360` must stop both tracks. `act extend 300`, then `turn 90`, must print `cycle,aborted,8,...` and show Sad, with no track moving; retract afterwards. After a turn, `drive L -30 500` must be refused. `turn 0`, `turn 400` and `turn x` print the usage line.
    - `approach`, then pull the board away from one side and then the other. Each track must stop on its own side, and the console must print `result,done,...`.
 2. **Floor:** `approach` with no edge in reach. The tracks must stop after 8 s with `result,timeout,...`. Check that `stop` ends a run at once. `turn 90` and `turn -90` must turn in place without a track stalling; raise `TURN_DUTY_PCT` if one stalls (D041).
 3. **Table with a catch below the edge:** drive straight at the edge with `approach 50`, then 60 and 70. Measure the gap between each track front and the edge (experiment 001, [`docs/experiments/001-edge-calibration.md`](docs/experiments/001-edge-calibration.md)). Do not go faster than a duty that leaves a clear gap.
