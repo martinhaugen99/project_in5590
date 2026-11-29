@@ -2254,7 +2254,8 @@ Option 2. Martin chose Surprised while turning and Neutral after, both direction
 - **Check results** (2026-11-29, Martin, lab table):
   - **Calibration** (experiment 004, D042): with 1,296 counts at 90 %, `turn 360`, `turn 90` and `turn -90` land within ±10°, by eye.
   - **Demo sequence:** `start`, `turn 90`, then `start` again. The robot cleaned both parts of the table without being moved by hand. Passes.
-  - **Not reported yet:** the turn checks of the test ladder (step 1: `stop`, the USB and the cut-off switch during `turn 360`, the brush interlock, the refused reverse after a turn, the usage lines), and the safety checks of step 1 repeated on this build.
+  - **Turn checks of the test ladder** (step 1, firmware of `387522f`): `stop`, the USB and the cut-off switch during `turn 360` each stopped both tracks; `act extend 300`, then `turn 90`, was refused by the brush interlock; and reverse was refused after a turn. All pass. The usage lines were not reported.
+  - **Safety checks of step 1 repeated on this build:** the watchdog, reverse, brush interlock, USB and cut-off switch checks all pass. This build replaces the demo build (`demo-2026-11-30`).
 
 ## D042: Back-away at 70 %; turn at 90 % with 1,224 counts per turn
 

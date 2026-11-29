@@ -219,11 +219,11 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
 4. **Bare table:** approach runs at each duty for the optimization (experiment 002, D025, [`docs/experiments/002-brush-overshoot.md`](docs/experiments/002-brush-overshoot.md)). Measure with a ruler where the brush stops relative to the edge, and the gap in front of each track. The target is the brush 16–18 mm before the edge (D033). The cap is 100 % since D033: test 80, 90 and 100 % in that order, and stop raising the duty once a track gap falls below 30 mm.
 5. **Turn calibration (D041),** in the middle of a table like the demo one: `stream on`, `turn 360` against tape marks. Measure the angle θ it turned and the time it took. Set `TURN_COUNTS_PER_REV` to its current value × 360 / θ, and `TURN_MAX_MS` to at least 1.5 times the time a full turn takes at the new count, then flash again. The runs and the chosen value (1,296 counts) are in experiment 004, [`docs/experiments/004-turn-calibration.md`](docs/experiments/004-turn-calibration.md). Pass: `turn 90`, `turn -90` and `turn 360` within about ±10°.
 
-**Safety checks on the demo firmware** (2026-11-28, the firmware of commit `8b0b2e9`, run by Martin): the watchdog, reverse, brush interlock, USB and cut-off switch checks of step 1 all passed.
+**Safety checks on the demo firmware** (2026-11-29, the firmware of commit `387522f`, run by Martin): the watchdog, reverse, brush interlock, USB and cut-off switch checks of step 1 all passed. The turn checks of step 1 passed too: `stop`, the USB and the cut-off switch during `turn 360`, the brush interlock (`act extend 300`, then `turn 90`), and the refused reverse after a turn. The same safety checks passed on 2026-11-28 on the firmware of `8b0b2e9`.
 
 ### Demo procedure (2026-11-30)
 
-The robot runs the build tagged `demo-2026-11-30`. Do not flash on demo day. If a flash is needed, connect the 12 V adapter first (D029).
+The robot runs the build tagged `demo-2026-11-30`, the firmware of `387522f` (D040–D042). Do not flash on demo day. If a flash is needed, connect the 12 V adapter first (D029). If the new build fails, `demo-2026-11-30-fallback` is the previous demo build (firmware of `8b0b2e9`): it has no `turn`, and it backs away only 100 counts at 60 %.
 
 1. **Before power:** the arm servo is unplugged from J11 (D032), and the actuator is fully retracted.
 2. **Power up:** laptop USB first, then the 12 V adapter (D021). A power-on starts the sketch at once, so the bootloader does not drive D13 (D029). Avoid the reset button.
