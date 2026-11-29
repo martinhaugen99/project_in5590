@@ -69,10 +69,12 @@ The firmware runs on the Arduino Leonardo (D020) and is built with [PlatformIO](
 - **Arms:** removed for the demo, and the arm servo is unplugged from J11. It buzzes at every pulse (D032). `servo bucket` is still in the firmware: do not use it.
 - **Display:** rotated for the head with `DISPLAY_ROTATION` in `firmware/include/config.h` (value 1, checked on the robot on 2026-11-28).
 
-**Step 4 (current): the dump cycle (D034).** `start` runs the whole cycle: brush down (1270 µs), edge approach at 72 %, push the brush over the edge, hold 1 s, pull it back, brush up (1450 µs), back away at 60 % until the first track has gone back 100 counts (D037). It prints `cycle,done` and shows Happy. A failed cycle prints `cycle,aborted,<step>,<act_raw>` and shows Sad; `stop`, `en 0` or the watchdog print `cycle,stopped,<step>,<act_raw>` and show Neutral. The steps are numbered 1 brush down, 2 approach, 3 push, 4 hold, 5 retract, 6 brush up, 7 back away. Three low-level interlocks came with it:
+**Step 4 (current): the dump cycle (D034).** `start` runs the whole cycle: brush down (1270 µs), edge approach at 72 %, push the brush over the edge, hold 1 s, pull it back, brush up (1450 µs), back away at 70 % until the first track is back at the start of the approach (D040, D042). It prints `cycle,done` and shows Happy. A failed cycle prints `cycle,aborted,<step>,<act_raw>` and shows Sad; `stop`, `en 0` or the watchdog print `cycle,stopped,<step>,<act_raw>` and show Neutral. The steps are numbered 1 brush down, 2 approach, 3 push, 4 hold, 5 retract, 6 brush up, 7 back away. Three low-level interlocks came with it:
 - **Brush down:** forward only while the brush servo is at 1270 µs.
 - **Brush back:** the tracks are locked, in both directions, while `act_raw` is above 100 (D038, the brush is not fully back) or the actuator moves.
 - **Reverse along the driven path:** reverse only while the track's encoder count is above 0. The approach resets the counts when it starts, so the robot never backs up farther than it has just driven.
+
+**Turn in place (D041).** `turn <deg>` turns the robot in place, so it can clean the next line from the same spot: positive turns left (counter-clockwise seen from above), negative right, −360..360. It shows Surprised while it turns and Neutral at `cycle,done`. Both tracks run at 90 % in opposite directions until their mean count reaches the angle (`TURN_COUNTS_PER_REV`, 1,296 counts per full turn, experiment 004). The turn checks no edge, no brush position and no reverse rule: send it only with the robot on the table, clear of every edge at every angle. It keeps the brush interlock (actuator still and back, arm servo off), the speed cap, the lease and the watchdog. It ends like a cycle, with step 8: `cycle,aborted,8,...` and Sad after 15 s or a refused turn, `cycle,stopped,8,...` and Neutral after `stop`, `en 0` or the watchdog. The counts are reset at the end, so no reverse follows a turn.
 
 ### Before the first flash
 
@@ -98,7 +100,7 @@ The upload opens the USB port at 1200 baud, which restarts the Leonardo into its
 
 There is one build (`env:leonardo`). The bench build of D027 was removed in D031.
 
-The build prints the flash and RAM use. The limits are 28,672 bytes of flash and 2,560 bytes of RAM (D020), and the firmware uses 28,268 and 862 bytes (D039). Flash is the tight one: only 404 bytes are left. The display libraries take about 8.6 KB and the console about 5.1 KB (D026). Keep float math out of the firmware (track duty is an integer percent), and wrap console strings in `F()` so they stay in flash.
+The build prints the flash and RAM use. The limits are 28,672 bytes of flash and 2,560 bytes of RAM (D020), and the firmware uses 28,638 and 864 bytes (D041). Flash is the tight one: only 34 bytes are left. The display libraries take about 8.6 KB and the console about 5.1 KB (D026). Keep float math out of the firmware (track duty is an integer percent), and wrap console strings in `F()` so they stay in flash.
 
 Format the C++ code with `uv run clang-format -i firmware/src/*.cpp firmware/src/*.h firmware/include/*.h`. The pre-commit hook does this on every commit.
 
@@ -112,6 +114,7 @@ Format the C++ code with `uv run clang-format -i firmware/src/*.cpp firmware/src
 | `stop` | End a dump cycle or an approach run, stop the tracks and the actuator, and disable the drivers. The servos keep their pulses |
 | `start` | Run the dump cycle (D034), the start trigger (D031). Needs `en 1`. Prints `cycle,start` and one `cycle,...` line at the end |
 | `approach [duty]` | Edge approach at 1–100 % (default 72 %, experiment 002): both tracks drive forward, and each stops for good when its sensor stops seeing the table. Prints one `result` line at the end (below) |
+| `turn <deg>` | Turn in place, −360..360 and not 0, positive to the left (D041). Needs `en 1`. No edge check: only with the robot on the table, clear of every edge. Prints `cycle,turn` and one `cycle,...` line at the end |
 | `drive L\|R\|B <duty> <ms>` | Run the left, right or both tracks for at most 3000 ms. The duty is capped at 100 % (D033). Forward is refused while the sensor ahead of the track does not see the table, or the brush is not at 1270 µs. Reverse only while the track's encoder count is above 0. Both directions are refused while the actuator moves or `act_raw` is above 100 (D034, D038) |
 | `enc reset` | Zero the encoder counts |
 | `tof` | Distance and range status of both edge sensors (status 0 = valid), and `table` or `NO TABLE`. Then `err` (failed polls and start-ups since the reset), `code` (the last error, see below) and `rec` (recoveries). `FAULT` means the sensor did not start or failed three polls in a row. The firmware restarts it while nothing moves |
@@ -125,11 +128,11 @@ The display draws one face per state: two eyes and a mouth as large characters o
 
 | Command | State | Eyes | Mouth | Color | Shown by the firmware |
 |---|---|---|---|---|---|
-| `face 0` | Neutral | `O O` | `-` | white | after `stop`, `en 0` or the watchdog during a cycle or an approach |
+| `face 0` | Neutral | `O O` | `-` | white | after `stop`, `en 0` or the watchdog during a cycle, a turn or an approach, and at the end of a `turn` |
 | `face 1` | Working | `= =` | `o` | green | from the start of an approach, also inside a cycle |
 | `face 2` | Happy | `^ ^` | `U` | yellow | at `cycle,done`, or `result,done` of a plain `approach` |
 | `face 3` | Sad | `T T` | `∩` | light blue | when a cycle fails (`cycle,aborted`) |
-| `face 4` | Surprised | `O O` | `O` | orange | only with `face 4` |
+| `face 4` | Surprised | `O O` | `O` | orange | during a `turn` (D041) |
 | `face 5` | Scared | `> <` | `~` | magenta | when a plain `approach` ends without `done` |
 | `face 6` | Angry | `\ /` | `∩` | red | only with `face 6` |
 
@@ -208,11 +211,13 @@ Each step needs the one before it to pass. Keep a hand at the cut-off switch, th
    - **Cut-off switch:** flip it during `drive B 30 3000`. Everything that moves must stop.
    - **Reverse (D034):** `enc reset`, then `drive L -30 500` must be refused. Then `drive L 30 1000`, then `drive L -30 3000`: the track must stop when its count in `stream` is back at 0.
    - **Brush interlocks (D034):** `servo brush 1450`, then `drive B 30 500` must be refused. `servo brush 1270` again. `act extend 300`: `drive B 30 500` must be refused until `act retract` brings `act_raw` to 100 or below.
-   - **Dump cycle (D034):** `start`, then pull the board away from both sensors after the brush is down. The console must print `result,done,...`. The actuator must extend to about 1000 raw, hold, retract to about 50, the brush must lift, the tracks must reverse and stop, and the console must print `cycle,done`. Run it again and send `stop` during the push: it must print `cycle,stopped,3,...` and the actuator must stop.
+   - **Dump cycle (D034):** `start`, then pull the board away from both sensors after the brush is down. The console must print `result,done,...`. The actuator must extend to about 1000 raw, hold, retract to about 50, the brush must lift, the tracks must reverse until the first count in `stream` is back at 0 (D040), and the console must print `cycle,done`. Run it again and send `stop` during the push: it must print `cycle,stopped,3,...` and the actuator must stop.
+   - **Turn (D041):** with `stream on`, `turn 90`: the face shows Surprised, the left track reverses and the right drives forward, and both stop at about 255 counts each, with `cycle,done` and Neutral. `turn -90` turns the other way. `stop` during `turn 360` must print `cycle,stopped,8,...`. Unplugging the USB and flipping the cut-off switch during `turn 360` must stop both tracks. `act extend 300`, then `turn 90`, must print `cycle,aborted,8,...` and show Sad, with no track moving; retract afterwards. After a turn, `drive L -30 500` must be refused. `turn 0`, `turn 400` and `turn x` print the usage line.
    - `approach`, then pull the board away from one side and then the other. Each track must stop on its own side, and the console must print `result,done,...`.
-2. **Floor:** `approach` with no edge in reach. The tracks must stop after 8 s with `result,timeout,...`. Check that `stop` ends a run at once.
+2. **Floor:** `approach` with no edge in reach. The tracks must stop after 8 s with `result,timeout,...`. Check that `stop` ends a run at once. `turn 90` and `turn -90` must turn in place without a track stalling; raise `TURN_DUTY_PCT` if one stalls (D041).
 3. **Table with a catch below the edge:** drive straight at the edge with `approach 50`, then 60 and 70. Measure the gap between each track front and the edge (experiment 001, [`docs/experiments/001-edge-calibration.md`](docs/experiments/001-edge-calibration.md)). Do not go faster than a duty that leaves a clear gap.
 4. **Bare table:** approach runs at each duty for the optimization (experiment 002, D025, [`docs/experiments/002-brush-overshoot.md`](docs/experiments/002-brush-overshoot.md)). Measure with a ruler where the brush stops relative to the edge, and the gap in front of each track. The target is the brush 16–18 mm before the edge (D033). The cap is 100 % since D033: test 80, 90 and 100 % in that order, and stop raising the duty once a track gap falls below 30 mm.
+5. **Turn calibration (D041),** in the middle of a table like the demo one: `stream on`, `turn 360` against tape marks. Measure the angle θ it turned and the time it took. Set `TURN_COUNTS_PER_REV` to its current value × 360 / θ, and `TURN_MAX_MS` to at least 1.5 times the time a full turn takes at the new count, then flash again. The runs and the chosen value (1,296 counts) are in experiment 004, [`docs/experiments/004-turn-calibration.md`](docs/experiments/004-turn-calibration.md). Pass: `turn 90`, `turn -90` and `turn 360` within about ±10°.
 
 **Safety checks on the demo firmware** (2026-11-28, the firmware of commit `8b0b2e9`, run by Martin): the watchdog, reverse, brush interlock, USB and cut-off switch checks of step 1 all passed.
 
@@ -224,9 +229,9 @@ The robot runs the build tagged `demo-2026-11-30`. Do not flash on demo day. If 
 2. **Power up:** laptop USB first, then the 12 V adapter (D021). A power-on starts the sketch at once, so the bootloader does not drive D13 (D029). Avoid the reset button.
 3. **Console:** `uv run pio device monitor -d firmware`. The display shows "M.A.T.S". `tof` must show both sensors without `FAULT`. If one is faulted, wait about 1 s for `recovered`.
 4. **Check the demo table:** `servo brush 1270`, then `tof` with the robot on the table. Both sides must show `table`, at about 70 mm or less. Then hold the robot with both sensors past the edge: both must show `NO TABLE`, above 100 mm or with a status other than 0. A catch below the edge must sit more than about 30 mm below the table top (D035).
-5. **Run a cycle:** place the robot at the start mark, about 20 cm from the edge and square to it. Send `en 1`, then `start`, with a hand at the cut-off switch. The face shows Working, then Happy at `cycle,done`.
-6. **Run more cycles:** move the robot back to the start mark before each `start`. The duty of 72 % was tuned from there (experiment 002).
-7. **Show the faces by hand:** `face 0` to `face 6` (see Faces above). Surprised (`face 4`) and Angry (`face 6`) have no trigger in the firmware.
+5. **Run a cycle:** place the robot at the start mark, about 20 cm from the edge and square to it. Send `en 1`, then `start`, with a hand at the cut-off switch. The face shows Working, then Happy at `cycle,done`. The back-away brings the robot back to about the start mark (D040).
+6. **Run more cycles:** `start` again from where the robot stopped, or `turn <deg>` first (positive turns left) to aim at the next line (D041). The face shows Surprised while it turns and Neutral at `cycle,done`. The turn checks no edge: before each turn, check that the farthest corner of the robot (brush bracket included) stays on the table at every angle around the robot's center. The duty of 72 % was tuned from about 20 cm before the edge (experiment 002).
+7. **Show the faces by hand:** `face 0` to `face 6` (see Faces above). Angry (`face 6`) has no trigger in the firmware.
 8. **If something goes wrong:**
    - `stop` or the cut-off switch stops everything, and the face shows Neutral.
    - `cycle,aborted,...` shows Sad. Check `tof`, then `start` again. A sensor that is still restarting makes the approach refuse to start, so wait about 1 s.
@@ -259,3 +264,10 @@ Each run gets its own folder, `outputs/<name>/<date>_<time>/` (or `multirun/<nam
 | `experiment.log` | The run log |
 
 `outputs/` and `multirun/` are not committed. Each experiment report in `docs/experiments/` names its run folder and copies the key results. Sweep over parameters, not over `name`: `name` is part of the folder path, so sweeping it splits the runs across folders.
+
+## TODO Sunday 29.11
+
+- Fix the changelog for delivery, only supposed to deliver an MD file, so only links.
+- Try to implement a turn command
+- Test longer distances, and reversing to the full starting point
+- Documentation, both this repo and project 2 repo on the poster

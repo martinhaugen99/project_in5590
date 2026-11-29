@@ -50,7 +50,7 @@ When a choice changes, record it in a new decision entry and update its row with
 
 - **No Docker.** Every part of the project uses a project-local, pinned environment, and nothing is installed globally on the host (see "Environment setup").
 - CAD: SolidWorks, AutoDesk
-- Firmware: C++17, built with PlatformIO run through uv, source in `firmware/` (D013). It targets the Arduino Leonardo with platform `atmelavr@5.3.0` (D020). Step 2 adds the edge gate, the interlocks and the edge approach (D023), and step 4 the dump cycle and the brush interlocks (D034). Pins in `firmware/include/pins.h`, which must match the wiring sheets in `electronics/wiring/` (D015).
+- Firmware: C++17, built with PlatformIO run through uv, source in `firmware/` (D013). It targets the Arduino Leonardo with platform `atmelavr@5.3.0` (D020). Step 2 adds the edge gate, the interlocks and the edge approach (D023), and step 4 the dump cycle and the brush interlocks (D034), with the back-away along the whole path (D040) and the turn in place (D041). Pins in `firmware/include/pins.h`, which must match the wiring sheets in `electronics/wiring/` (D015).
 - High-level language and framework: the high level runs on the microcontroller next to the low level (D004), with no separate high-level computer or framework.
 - Host-side Python (experiments, analysis, tools): package `mats` in `src/mats/`, Python 3.13.
   - Environment and dependencies: uv. `pyproject.toml` holds version ranges, `uv.lock` pins exact versions and is committed.
@@ -172,6 +172,7 @@ Import sorting is part of `uv run ruff check --fix .` (rule `I`). The global `uv
 - The brush interlock lives in the low level: the tracks are locked while the actuator moves and until its feedback shows the brush back (D023, D030, D034).
 - A track may drive forward only while the brush servo is at the brush-down pulse: with the brush up, the right edge sensor cannot tell the table from the edge (experiment 001, D034).
 - Reverse is allowed only while the track's encoder count since the start of the approach is above 0 (D034).
+- The one recorded exception to the three rules above is `turn <deg>` (D041): it turns the robot in place without the edge gate, the brush-down rule and the reverse rule, since Martin sends it only with the robot on the table, clear of every edge. It keeps the brush interlock, the speed cap, the lease and the watchdog, and the bypass ends at every `tracks::stop()`. No other command may skip these rules.
 - The arms are removed for the demo, and the arm servo is unplugged from J11 (D032). `servo bucket` is still in the firmware: do not use it. The arm rules for later are in D030.
 - If the USB cable comes loose, pull-down resistors on the driver inputs stop the motors.
 
@@ -203,6 +204,7 @@ Import sorting is part of `uv run ruff check --fix .` (rule `I`). The global `uv
   - edge detection across surfaces, lighting and speeds, and the track gaps at each duty (`docs/experiments/001-edge-calibration.md`)
   - stopping distance vs speed
   - arm limits, speed and servo current (`docs/experiments/003-arm-limits.md`, cancelled by D032)
+  - encoder counts per full turn of `turn <deg>`, aiming for ±10° (D041, D042, `docs/experiments/004-turn-calibration.md`)
   - where the brush stops relative to the edge for each approach duty, aiming for 16–18 mm before it, with both track gaps above zero (the optimization task, D025, D033, `docs/experiments/002-brush-overshoot.md`)
   - collection rate before and after tuning (future work, D022; needs a new measure without the bucket, D030)
   - whether people recognize each state

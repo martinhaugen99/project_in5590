@@ -39,12 +39,15 @@ Numbered record of project decisions (D001, D002, …). Each entry gives the con
 | D031 | 2026-11-27 | Firmware step 3: no buttons, `start` on the console, arms move while the tracks are stopped | Accepted; the arm part has no use since D032 |
 | D032 | 2026-11-27 | Arms removed for the demo: the arm servo buzzes at every pulse | Accepted |
 | D033 | 2026-11-27 | Optimization target: the brush stops 16–18 mm before the edge; speed cap raised to 100 % | Accepted |
-| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036, back-away by D037, brush-back limit by D038 |
+| D034 | 2026-11-28 | Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks | Accepted; encoder counting changed by D036, back-away by D037 and D040, brush-back limit by D038, exception for `turn` in D041 |
 | D035 | 2026-11-28 | Edge threshold raised from 75 to 100 mm | Accepted |
 | D036 | 2026-11-28 | Encoder edges count only while a track has a command | Accepted |
-| D037 | 2026-11-28 | Back-away: both tracks stop together, reverse at 60 % | Accepted |
+| D037 | 2026-11-28 | Back-away: both tracks stop together, reverse at 60 % | Accepted; length changed by D040, duty by D042 |
 | D038 | 2026-11-28 | Brush-back limit raised from 60 to 100 raw | Accepted |
 | D039 | 2026-11-28 | Faces drawn as large characters of the built-in font, one color per state | Accepted |
+| D040 | 2026-11-29 | Back-away along the whole path of the approach | Accepted; duty changed by D042 |
+| D041 | 2026-11-29 | `turn <deg>`: turn in place without the edge gate | Accepted; duty, counts and time limit changed by D042 |
+| D042 | 2026-11-29 | Back-away at 70 %; turn at 90 % with 1,224 counts per turn | Accepted; the count is 1,296 since experiment 004, checked in run 3 |
 
 ## D001: Host-side Python tooling
 
@@ -1790,7 +1793,7 @@ Option 2:
 ## D034: Firmware step 4: the dump cycle, reverse along the driven path, brush interlocks
 
 - **Date:** 2026-11-28
-- **Status:** Accepted; the encoders count only while a track has a command since D036. Since D037, the back-away stops both tracks when the first has gone back 100 counts, at 60 %. Since D038, the brush counts as back at 100 raw or less. The reverse rule stands
+- **Status:** Accepted; the encoders count only while a track has a command since D036. Since D037, the back-away stops both tracks when the first has gone back 100 counts, at 60 %. Since D038, the brush counts as back at 100 raw or less. Since D040, the back-away goes back to the start of the path. The reverse rule stands, with an exception for `turn` (D041)
 - **Decided by:** Martin
 
 ### Context
@@ -1985,7 +1988,7 @@ Option 1:
 ## D037: Back-away: both tracks stop together, reverse at 60 %
 
 - **Date:** 2026-11-28
-- **Status:** Accepted
+- **Status:** Accepted; since D040, the back-away goes back to the start of the path instead of 100 counts, and since D042 it runs at 70 %
 - **Decided by:** Martin
 
 ### Context
@@ -2135,6 +2138,167 @@ The boot screen still shows "M.A.T.S" as text. `README.md` shows how each face l
 - **Needs a flash and a check on the robot:** `face 0` to `face 6` must each be readable in the head, and one `start` cycle must show Working, then Happy. If a face looks wrong, only its row in `FACES` changes.
 - **D009:** the animations are superseded for the demo.
 - **Check result (2026-11-28, flashed):** Martin reports that all seven faces look good in the head, and that one `start` cycle showed Working, then Happy. Passes.
+
+## D040: Back-away along the whole path of the approach
+
+- **Date:** 2026-11-29
+- **Status:** Accepted; the duty is 70 % since D042
+- **Decided by:** Martin
+
+### Context
+
+- **The back-away (D037):** both tracks reverse at 60 % and stop when the first has gone back 100 counts, about 60–75 mm (D034). The approach drives about 220–270 counts from the start mark (experiment 002).
+- **The demo:** Martin must carry the robot back to the start mark before each `start`. He wants it to reverse as far as it drove to the edge.
+- **The reverse rule (D034):** a track may reverse only while its count is above 0, and the approach resets the counts when the tracks start. The start of the path is already a hard limit in the low level.
+- **Flash:** 404 bytes free (D039).
+
+### Options
+
+1. Raise `BACK_AWAY_COUNTS` to about 250.
+2. Drop the count limit: reverse until the reverse rule refuses the first track, at the start of the path.
+
+### Choice
+
+Option 2:
+- **End:** both tracks reverse at 60 % until the first `tracks::run()` is refused, which happens when that track's count is back at 0. Both stop together, as in D037.
+- **Constants:** `BACK_AWAY_COUNTS` is removed. `BACK_AWAY_MAX_MS` goes from 3 to 15 s:
+  - The approach drives at most 8 s (`APPROACH_MAX_MS`), at up to about 230 counts/s at 72 % (226 counts in 993 ms, experiment 002), so at most about 1,840 counts.
+  - The slowest back-away measured is 100 counts in 0.8 s at 60 % (D037), so the whole path takes at most about 14.7 s.
+
+### Reasons
+
+- **Any path length:** it also covers a longer line on the demo table, with no constant to tune.
+- **The limit is already tested:** the reverse rule is in the low level and has a bench check (`README.md`, test ladder step 1).
+- **Smaller code:** flash goes down by 132 bytes (28,268 to 28,136).
+
+### Consequences
+
+- **Where the robot ends:** a little ahead of the start point, never behind it. The roll after the approach stops (15–22 counts in five cycles, D036) is not counted, and nor is the roll after the back-away stops.
+- **Heading:** the robot keeps the heading from the square-up. The track that drove on during the square-up has more counts, so it stops a few counts before its own start.
+- **The back-away takes longer:** about 1.5–2 s for 250 counts at 60 %.
+- **A stall** (no stall check, Martin, 2026-11-29): if one track stalls, the other reverses on alone, so the robot pivots about the stalled track until the other count reaches 0 or 15 s pass. No stall has been seen since D037. `stop` and the cut-off switch stay the remedy.
+- **A brush-interlock refusal** (a feedback spike above 100 raw) still ends the back-away early with `done` (D037).
+- **Flash and RAM:** built together with D041.
+- **Needs a flash and two checks:** the dump-cycle check of the test ladder (step 1), and one `start` from the start mark, measuring where the robot ends relative to the mark.
+
+## D041: `turn <deg>`: turn in place without the edge gate
+
+- **Date:** 2026-11-29
+- **Status:** Accepted; the duty, the counts per turn and the time limit changed in D042 after the first `turn 360`
+- **Decided by:** Martin
+
+### Context
+
+- **The goal for the demo:** clean more of the table without carrying the robot. With D040, the robot backs away to about where it started. A turn in place there aims it at a new line, and `start` cleans that line.
+- **The rules in the way:**
+  - Forward needs the edge sensor ahead of the track to see the table, and the brush down at 1270 µs (D023, D034).
+  - Reverse needs the track's count above 0 (D034).
+  - A turn in place drives one track forward and the other in reverse, after the back-away has brought the counts to 0, with the brush up.
+- **With the brush up,** the right sensor reads 84–170 mm both on the table and past the edge (experiment 001, D035), so the edge gate cannot be trusted. With the brush down, the brush drags, and 60 % does not reverse reliably (D037).
+- **Martin (2026-11-29):** the robot is on the table when he sends `turn`, so only the tracks need to turn. While it turns, the face should be another one than Working or Happy.
+- **Geometry:** the center distance of the tracks is 220 mm (Martin, ruler, a few mm of error). One count is about 0.6–0.75 mm: 100 counts of back-away moved the robot about 60–75 mm (D034).
+- **Flash:** 536 bytes free after D040.
+
+### Options
+
+1. A turn with the edge gate, brush down.
+2. A turn that skips the edge gate, the brush-down rule and the reverse rule, keeps the other interlocks, and relies on Martin to place the robot.
+3. No turn: carry the robot.
+
+### Choice
+
+Option 2. Martin chose Surprised while turning and Neutral after, both directions by the sign, and no stall check.
+
+- **Console:** `turn <deg>`, −360..360 and not 0. Positive turns left (counter-clockwise seen from above, REP-103), negative turns right. Other values print `usage: turn -360..360`.
+- **The turn** (`dump_cycle::turn()`, step 8):
+  1. Refused like `start`: when a run is active or the drivers are off.
+  2. Prints `cycle,turn`, stops the tracks, draws Surprised and resets the counts.
+  3. Both tracks run at 80 % in opposite directions (`tracks::turn()`), renewed with a 50 ms lease in every tick.
+  4. Done when the mean count of both tracks reaches |deg| × `TURN_COUNTS_PER_REV` / 360. Both stop together.
+  5. Ends like a cycle: `cycle,done` and Neutral; `cycle,aborted,8,<act_raw>` and Sad after 15 s or a refused turn; `cycle,stopped,8,<act_raw>` and Neutral after `stop`, `en 0` or the watchdog.
+  6. Resets the counts at the end, so no reverse can follow a turn.
+- **Low level** (`tracks.cpp`, `safety.cpp`): `tracks::turn()` sets a flag, and `tracks::stop()` clears it. Every end of a turn calls `tracks::stop()`. While the flag is set, each track command and `tracks::update()` check `safety::turn_allowed()` instead of the edge gate and the reverse rule.
+- **Kept during the turn:** the arm servo without pulses, the actuator still, the brush back (feedback at most 100 raw), the speed cap, the 50 ms lease, the motor watchdog, `stop`, `en 0`, the cut-off switch and the USB pull-downs.
+- **Skipped during the turn:** the edge sensors, the brush position and the reverse rule.
+- **The brush** is not moved. After a cycle, it is up at 1450 µs.
+- **Constants** (`firmware/include/config.h`):
+  - `TURN_DUTY_PCT = 80`: chosen. 60 % reverses reliably with the brush up (D037), and a turn in place makes both tracks skid sideways.
+  - `TURN_COUNTS_PER_REV = 1020`: π × 220 mm / about 0.68 mm per count, a first estimate.
+  - `TURN_MAX_MS = 15000`: a full turn of 1,020 counts takes about 8.2 s at the slowest measured track rate (D037).
+
+### Reasons
+
+- **The only way to turn after a back-away:** the counts are at 0 and the brush is up, so no other command can turn the robot.
+- **The edge gate would not work during the turn anyway,** with the brush up (experiment 001).
+- **The interlocks that are kept** do not depend on where the robot is.
+- **In the dump-cycle module:** the end lines, the faces and every stop path are already there, and the console already refuses other commands while a cycle runs. A separate module would not have fit in the flash.
+- **The mean of both tracks** measures the angle better than the first track to arrive, and it takes less code.
+
+### Consequences
+
+- **`CLAUDE.md`:** the forward, brush-down and reverse rules get an exception for `turn`.
+- **Placement is Martin's responsibility:** before a turn, the farthest corner of the robot (brush bracket included) must stay on the table at every angle around the robot's center.
+- **A stall** (no stall check): if one track stalls, the other drives on alone, so the robot pivots about the stalled track. The turn then ends when the moving track has gone twice the count per track, which is about a full pivot for `turn 360`. The 15 s limit, `stop` and the cut-off switch stay.
+- **Surprised** now has a trigger in the firmware. Angry still has none.
+- **Flash and RAM** (D040 and D041 built together): 28,638 of 28,672 bytes of flash (34 left) and 864 of 2,560 bytes of RAM. The first build was 104 bytes over. It fits with unsigned math for the target, the mean in place of two `abs()` tests, a shorter usage line, and `run()` without a wrapper (so the flag is cleared only in `stop()`). The next change needs room from the console text first.
+- **The safety checks of the test ladder (step 1)** were run on the firmware of `8b0b2e9`. `tracks.cpp` has changed, so they must be repeated on this build before it replaces the demo build.
+- **Needs a flash and the checks of the test ladder** (`README.md`): the bench checks of step 1, the floor (step 2), then the calibration (step 5):
+  - `turn 360` against tape marks, measuring the angle θ and the time.
+  - New `TURN_COUNTS_PER_REV` = 1020 × 360 / θ, and `TURN_MAX_MS` at least 1.5 times the measured time.
+  - A second flash, then `turn 90`, `turn -90` and `turn 360` within about ±10°.
+- **The calibration holds for one surface:** the skid differs between surfaces, and the roll after the stop is not counted, so small and large turns are not equally accurate.
+
+## D042: Back-away at 70 %; turn at 90 % with 1,224 counts per turn
+
+- **Date:** 2026-11-29
+- **Status:** Accepted; `TURN_COUNTS_PER_REV` is 1,296 since experiment 004, checked in run 3
+- **Decided by:** Martin
+
+### Context
+
+- **Back-away (D040):** 60 % since D037, now over the whole path of the approach. Martin wants a little more margin to move.
+- **First `turn 360`** (2026-11-29, Martin, `stream on`, the firmware of D041: 80 %, 1,020 counts per turn):
+  - **Angle:** about 300°, estimated by Martin.
+  - **Counts:** it ended at left −1280 and right 745, a mean of 1,012, against a target of 1,020.
+  - **Time:** about 9.0 s, from 339,080 to about 348,100 ms.
+  - **Rates:** the left track (reverse) about 142 counts/s, the right (forward) about 83 counts/s.
+  - **Near-stall:** the right count went from 443 to 447 in 0.8 s (343,780–344,580 ms) while the left went on, then the right recovered.
+  - **Sensors:** both faulted with code 3 (a data byte was not acknowledged) about 100 ms after the tracks started, and recovered after the turn. The turn does not use them.
+
+### Options
+
+1. Raise the turn duty only, then measure again, then set the count: two more flashes.
+2. Raise the turn duty and set the count from this run in the same flash, then check with a second `turn 360`.
+
+### Choice
+
+Option 2, and the back-away duty as Martin asked:
+- `BACK_AWAY_DUTY_PCT`: 60 → 70 %.
+- `TURN_DUTY_PCT`: 80 → 90 %.
+- `TURN_COUNTS_PER_REV`: 1,020 → 1020 × 360 / 300 = 1,224.
+- `TURN_MAX_MS`: 15 → 17 s. At the rate of the first run, 2,040 counts of both tracks together in 9.0 s (about 227 counts/s), a full turn of 2 × 1,224 counts takes about 10.8 s, and 1.5 times that is 16.2 s.
+
+### Reasons
+
+- **The count should not depend much on the duty:** the turn ends on the sum of both counts, and in the ideal model that sum sets the angle, also while one track slips or stalls. The second `turn 360` checks this together with the new duty and saves one flash.
+- **90 % for the turn:** the forward track nearly stopped at 80 %. 90 % is one step of 10, as in experiment 002, and 100 % is left if it still stalls.
+- **70 % for the back-away:** Martin's choice. `BACK_AWAY_MAX_MS` comes from the slowest rate at 60 %, so it still covers the longest path.
+
+### Consequences
+
+- **Flash and RAM:** unchanged at 28,638 and 864 bytes; only constants changed.
+- **The roll after the back-away stops is larger at 70 %.** It is not counted (D036), and it comes closer to the forward roll after the 72 % approach (15–22 counts, also not counted), so the robot may end at the start mark or a few mm behind it instead of a little ahead of it.
+- **Sensor faults at the start of a turn:** a higher turn duty draws more current at the start, so they may come again. They do not affect the turn. A sensor that is still restarting makes the next `start` refuse, so wait about 1 s after a turn (`README.md`, demo procedure).
+- **The tracks turn at different rates:** the left (reverse) counted about 1.7 times as much as the right (forward). The turn center then lies off the middle of the robot, so the robot also moves a little while it turns. The cause is not known.
+- **Needs a flash and checks:**
+  - One `start` cycle that ends with `cycle,done`, with the back-away at 70 %.
+  - A second `turn 360` with `stream on`. If the angle θ is more than about 10° off, set `TURN_COUNTS_PER_REV` to 1224 × 360 / θ and flash again. Then `turn 90` and `turn -90`.
+- **Check results** (2026-11-29, flashed, Martin):
+  1. **One `start` cycle** with the back-away at 70 %: `cycle,done`. Passes. No log, and the end point relative to the start mark was not reported.
+  2. **Second `turn 360`** (experiment 004 run 2, `data/004-turn-calibration/2026-11-29_90-turn-360-d042.log`): about 20° short, about 340°. No stall: the right track gained at least 9 counts in every 100 ms. 6.2 s. Fails the ±10°, so `TURN_COUNTS_PER_REV` goes to 1224 × 360 / 340 = 1,296 (experiment 004). Needs a flash and one more `turn 360`.
+  3. **`turn 90`, then `turn -90`:** `turn 90` stopped a few degrees short, less than 10°, and `turn -90` brought the robot back to the start heading. Passes.
+  4. **`turn 360` with 1,296 counts** (experiment 004 run 3, `data/004-turn-calibration/2026-11-29_90-turn-360-1296.log`, lab table): 360° within a couple of degrees, by eye. No stall, 6.7 s. Passes.
+- **The first `turn 360`** is experiment 004 run 1 (`data/004-turn-calibration/2026-11-29_80-turn-360-d041.log`).
 
 ## Template
 
