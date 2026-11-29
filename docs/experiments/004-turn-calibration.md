@@ -55,7 +55,7 @@ Console logs in `data/004-turn-calibration/`, named `<date>_<duty>-turn-360-<fir
 - **The end counts** are from the last stream line before `cycle,done`. The turn ends at the next tick that reaches the target, so the mean is a few counts below it.
 - **Run 1, near-stall:** the right count went from 443 to 447 in 0.8 s (343,780–344,580 ms) while the left went on, then the right recovered.
 - **Run 2:** no stall. Before the turn, the counts were 5 (left) and 0 (right).
-- **Run 3:** no stall. Before the turn, the counts were 2 (left) and −1 (right). What ran before it was not recorded.
+- **Run 3:** no stall. Before the turn, the counts were 2 (left) and −1 (right), from the back-away of a `start` cycle (Martin). The right went one count past 0 (D040).
 - **Sensor faults:** they came at the start of both turns, and both sensors recovered after the turn. Codes: 2, no device answered at the address; 3, a data byte was not acknowledged; 4, other bus error (`README.md`). The turn does not use the sensors.
 
 **Check of `turn 90` and `turn -90`** (2026-11-29, run 2 values, Martin, no log): `turn 90` stopped a few degrees short, less than 10°. `turn -90` after it brought the robot back to the start heading. Passes.
@@ -67,5 +67,6 @@ Console logs in `data/004-turn-calibration/`, named `<date>_<duty>-turn-360-<fir
 - **Run 3:** 1,296 counts gave 360° within a couple of degrees (by eye). Passes.
 - **Chosen:** `TURN_COUNTS_PER_REV = 1296`, at 90 %. Run 3 took 6.7 s, well inside `TURN_MAX_MS` (17 s).
 - **The tracks turn at different rates:** the left (reverse) counted 1.7 times as much as the right (forward) at 80 %, and 1.1–1.3 times at 90 %. The robot then also moves a little while it turns.
-- **`turn 90` and `turn -90`** were checked with 1,224 counts (a few degrees short, under 10°), not yet with 1,296. Run 3 suggests they now land closer.
+- **`turn 90` and `turn -90`:** within ±10° with 1,224 counts (a few degrees short), and within ±10° with 1,296 counts (Martin, by eye). Passes.
+- **In use:** `start`, `turn 90`, `start` cleaned both parts of the lab table without moving the robot by hand (D041).
 - **Accuracy:** the angles are judged by eye, and the skid differs between surfaces, so expect a few degrees on the demo table.

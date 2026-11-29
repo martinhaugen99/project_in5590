@@ -2180,11 +2180,15 @@ Option 2:
 - **A brush-interlock refusal** (a feedback spike above 100 raw) still ends the back-away early with `done` (D037).
 - **Flash and RAM:** built together with D041.
 - **Needs a flash and two checks:** the dump-cycle check of the test ladder (step 1), and one `start` from the start mark, measuring where the robot ends relative to the mark.
+- **Check results** (2026-11-29, flashed with D042, Martin, lab table):
+  - **`start` cycles:** two ended with `cycle,done` at 70 % (D042 check 1, and the cycle before experiment 004 run 3). No logs of the cycles themselves.
+  - **End counts of the second back-away:** 2 (left) and −1 (right), the first line of `data/004-turn-calibration/2026-11-29_90-turn-360-1296.log`. The right went one count past 0: the reverse rule is checked once per 5 ms tick, so an edge can come after the last check. One count is about 0.7 mm.
+  - **Where the robot ends relative to the start mark:** not measured. In `start`, `turn 90`, `start`, the robot cleaned both parts of the table without being moved by hand (D041).
 
 ## D041: `turn <deg>`: turn in place without the edge gate
 
 - **Date:** 2026-11-29
-- **Status:** Accepted; the duty, the counts per turn and the time limit changed in D042 after the first `turn 360`
+- **Status:** Accepted; the duty, the counts per turn and the time limit changed in D042, calibrated in experiment 004
 - **Decided by:** Martin
 
 ### Context
@@ -2247,6 +2251,10 @@ Option 2. Martin chose Surprised while turning and Neutral after, both direction
   - New `TURN_COUNTS_PER_REV` = 1020 × 360 / θ, and `TURN_MAX_MS` at least 1.5 times the measured time.
   - A second flash, then `turn 90`, `turn -90` and `turn 360` within about ±10°.
 - **The calibration holds for one surface:** the skid differs between surfaces, and the roll after the stop is not counted, so small and large turns are not equally accurate.
+- **Check results** (2026-11-29, Martin, lab table):
+  - **Calibration** (experiment 004, D042): with 1,296 counts at 90 %, `turn 360`, `turn 90` and `turn -90` land within ±10°, by eye.
+  - **Demo sequence:** `start`, `turn 90`, then `start` again. The robot cleaned both parts of the table without being moved by hand. Passes.
+  - **Not reported yet:** the turn checks of the test ladder (step 1: `stop`, the USB and the cut-off switch during `turn 360`, the brush interlock, the refused reverse after a turn, the usage lines), and the safety checks of step 1 repeated on this build.
 
 ## D042: Back-away at 70 %; turn at 90 % with 1,224 counts per turn
 
@@ -2298,6 +2306,7 @@ Option 2, and the back-away duty as Martin asked:
   2. **Second `turn 360`** (experiment 004 run 2, `data/004-turn-calibration/2026-11-29_90-turn-360-d042.log`): about 20° short, about 340°. No stall: the right track gained at least 9 counts in every 100 ms. 6.2 s. Fails the ±10°, so `TURN_COUNTS_PER_REV` goes to 1224 × 360 / 340 = 1,296 (experiment 004). Needs a flash and one more `turn 360`.
   3. **`turn 90`, then `turn -90`:** `turn 90` stopped a few degrees short, less than 10°, and `turn -90` brought the robot back to the start heading. Passes.
   4. **`turn 360` with 1,296 counts** (experiment 004 run 3, `data/004-turn-calibration/2026-11-29_90-turn-360-1296.log`, lab table): 360° within a couple of degrees, by eye. No stall, 6.7 s. Passes.
+  5. **`turn 90` and `turn -90` with 1,296 counts:** within ±10°, by eye (Martin). Passes.
 - **The first `turn 360`** is experiment 004 run 1 (`data/004-turn-calibration/2026-11-29_80-turn-360-d041.log`).
 
 ## Template
