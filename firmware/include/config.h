@@ -160,14 +160,32 @@ constexpr uint32_t ACT_LEASE_MS = 50;
 constexpr uint32_t ACT_MOVE_MAX_MS = 3000;
 // How long the brush stays pushed out over the edge. Chosen, for the demo.
 constexpr uint32_t PUSH_HOLD_MS = 1000;
-// Back away: both tracks reverse at this duty, and both stop when the first has gone back this
-// many encoder counts, never past the start of the approach (safety::reverse_allowed(), D037).
-// Chosen: an approach from the start mark took about 220 counts per track (experiments 001 and
-// 002). The duty is 60 % since D037: at 50 %, one track could not turn the robot about the other
-// (D036). The brush is up during the back-away. Martin (2026-11-28): 60 % reverses reliably with
-// the brush up, but not with it down.
-constexpr int8_t BACK_AWAY_DUTY_PCT = 60;
-constexpr int32_t BACK_AWAY_COUNTS = 100;
-constexpr uint32_t BACK_AWAY_MAX_MS = 3000;
+// Back away: both tracks reverse at this duty, and both stop when the first is back at the start
+// of the approach (safety::reverse_allowed(), D037, D040). The brush is up during the back-away.
+// At 50 %, one track could not turn the robot about the other (D036). Martin (2026-11-28): 60 %
+// reverses reliably with the brush up, but not with it down. Raised to 70 % for more margin over
+// the longer path (Martin, 2026-11-29, D042).
+constexpr int8_t BACK_AWAY_DUTY_PCT = 70;
+// Longest back-away (D040). The approach drives at most APPROACH_MAX_MS, at up to about 230
+// counts/s at 72 % (226 counts in 993 ms, experiment 002), so at most about 1,840 counts. The
+// slowest back-away measured is 100 counts in 0.8 s at 60 % (D037), so the whole path takes at
+// most about 14.7 s. At 70 % it is faster.
+constexpr uint32_t BACK_AWAY_MAX_MS = 15000;
+
+// --- Turn in place (D041) ----------------------------------------------------------------------
+// Duty of both tracks in `turn`. 80 % at first (D041). In the first `turn 360` (2026-11-29), the
+// forward track nearly stopped for 0.8 s, so raised to 90 % (D042).
+constexpr int8_t TURN_DUTY_PCT = 90;
+// Encoder counts per track (the mean of both) for a full turn, from experiment 004
+// (docs/experiments/004-turn-calibration.md). The first estimate of 1,020 (pi * 220 mm track
+// center distance / about 0.68 mm per count, D041) turned the robot about 300 degrees at 80 %, so
+// 1,224 (D042). That turned it about 340 degrees at 90 %, so 1224 * 360 / 340 = 1,296, which
+// turned it 360 degrees within a couple of degrees (run 3, by eye, lab table).
+constexpr uint16_t TURN_COUNTS_PER_REV = 1296;
+// Longest turn (D042). The first `turn 360` took 9.0 s for 2,040 counts of both tracks together
+// at 80 %, about 227 counts/s, so 2 * 1,224 counts would take about 10.8 s, and 1.5 times that is
+// 16.2 s. At 90 %, the rate was about 393 counts/s (experiment 004), so 2 * 1,296 counts take
+// about 6.6 s.
+constexpr uint32_t TURN_MAX_MS = 17000;
 
 }  // namespace config

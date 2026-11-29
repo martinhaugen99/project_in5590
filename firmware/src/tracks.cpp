@@ -28,6 +28,9 @@ volatile int32_t counts_[2] = {0, 0};
 // needs no interrupt lock.
 volatile int8_t direction_[2] = {0, 0};
 bool driver_enabled_ = false;
+// True during an in-place turn (D041): set by turn(), cleared by stop(). Every end of a turn
+// calls stop() (dump_cycle.cpp, finish()).
+bool turning_ = false;
 
 void on_left_edge() {
     counts_[0] = counts_[0] + direction_[0];
@@ -40,12 +43,16 @@ size_t index_of(Side side) {
     return static_cast<size_t>(side);
 }
 
-// The edge gate and the reverse rule (safety.h). Zero duty is always allowed.
+// The edge gate and the reverse rule (safety.h), or the turn interlock during a turn (D041). Zero
+// duty is always allowed.
 bool allowed(Side side, int8_t duty_percent) {
-    if (duty_percent > 0) {
-        return safety::forward_allowed(side);
+    if (duty_percent == 0) {
+        return true;
     }
-    return duty_percent == 0 || safety::reverse_allowed(side);
+    if (turning_) {
+        return safety::turn_allowed();
+    }
+    return duty_percent > 0 ? safety::forward_allowed(side) : safety::reverse_allowed(side);
 }
 
 // Only IN1 has PWM (D020). With the enable pin high (L293D datasheet, Table 3):
@@ -126,7 +133,18 @@ uint32_t run(Side side, int8_t duty_percent, uint32_t run_ms) {
     return used_ms;
 }
 
+uint32_t turn(int8_t duty_percent, uint32_t run_ms) {
+    turning_ = true;
+    const uint32_t used_ms = run(Side::LEFT, -duty_percent, run_ms);
+    if (used_ms == 0 || run(Side::RIGHT, duty_percent, run_ms) == 0) {
+        stop();  // never one track alone
+        return 0;
+    }
+    return used_ms;
+}
+
 void stop() {
+    turning_ = false;
     for (size_t i = 0; i < 2; ++i) {
         Track& track = tracks_[i];
         direction_[i] = 0;

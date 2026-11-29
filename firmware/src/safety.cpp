@@ -70,6 +70,10 @@ bool reverse_allowed(Side side) {
     return tracks::counts(side) > 0 && tracks_may_move();
 }
 
+bool turn_allowed() {
+    return tracks_may_move();
+}
+
 bool bucket_may_move() {
     // The arms carry no bucket (D030), so the edge-sensor check is gone. Until experiment 003 has
     // measured the arm limits, the arms move only while both tracks are stopped (D031).

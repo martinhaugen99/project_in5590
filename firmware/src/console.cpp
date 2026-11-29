@@ -25,7 +25,7 @@ uint32_t last_stream_ms_ = 0;
 const char HELP[] PROGMEM =
     " stream on|off | en 0|1 | stop | start\n"
     " approach [duty] | enc reset | tof\n"
-    " drive L|R|B <duty> <ms>\n"
+    " drive L|R|B <duty> <ms> | turn <deg>, + left\n"
     " servo brush|bucket <us>|off\n"
     " act extend|retract <ms>\n"
     " face 0-6: neutral working happy sad surprised scared angry\n";
@@ -294,6 +294,14 @@ void run_command(char* line) {
         }
     } else if (equals(command, "drive")) {
         cmd_drive(arg1, arg2, arg3);
+    } else if (equals(command, "turn")) {
+        // A turn in place without the edge gate (D041): only with the robot on the table.
+        long degrees = 0;
+        if (!parse_long(arg1, degrees) || degrees == 0 || degrees < -360 || degrees > 360) {
+            Serial.println(F("usage: turn -360..360"));
+        } else {
+            dump_cycle::turn(static_cast<int16_t>(degrees));
+        }
     } else if (equals(command, "enc") && equals(arg1, "reset")) {
         tracks::reset_counts();
         Serial.println(F("encoder counts reset"));

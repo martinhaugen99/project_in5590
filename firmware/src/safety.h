@@ -27,6 +27,12 @@ bool forward_allowed(Side side);
 // path it has just driven, and never farther than the encoders measured (CLAUDE.md, D034).
 bool reverse_allowed(Side side);
 
+// True when both tracks may turn the robot in place (tracks::turn(), D041): the arm servo gets no
+// pulses, the actuator is still and the brush is back. The edge sensors, the brush position and
+// the reverse rule are not checked: Martin starts a turn only with the robot on the table, where
+// it stays on the table at every angle.
+bool turn_allowed();
+
 // True when the arm servo (BUCKET) may get pulses: both tracks are stopped. The arms carry no
 // bucket, so the edge sensors are not checked (D030, D031). The name stays (D030).
 bool bucket_may_move();

@@ -24,6 +24,13 @@ bool driver_enabled();
 // float math out of the firmware, which saves about 1.5 KB of flash.
 uint32_t run(Side side, int8_t duty_percent, uint32_t run_ms);
 
+// Turns the robot in place (D041): the right track at `duty_percent` and the left at the opposite
+// duty, so a positive duty turns left (counter-clockwise seen from above). Instead of the edge
+// gate and the reverse rule, both tracks need safety::turn_allowed(), until the next stop(). Call
+// stop() at every end of a turn. The same caps as run() apply. A refused turn stops both tracks
+// and returns 0.
+uint32_t turn(int8_t duty_percent, uint32_t run_ms);
+
 // Sets both duties to zero. With the drivers enabled, this is a fast motor stop (L293D
 // datasheet, Table 3).
 void stop();

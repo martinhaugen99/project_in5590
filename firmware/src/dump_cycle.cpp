@@ -13,8 +13,9 @@ namespace {
 using dump_cycle::Step;
 
 Step step_ = Step::IDLE;
-uint32_t step_ms_ = 0;           // start of the current step
-int32_t back_from_[2] = {0, 0};  // encoder counts when the back-away started
+uint32_t step_ms_ = 0;     // start of the current step
+int8_t turn_duty_ = 0;     // duty of tracks::turn(): positive turns left (D041)
+int32_t turn_counts_ = 0;  // counts of both tracks together that end the turn
 
 void enter(Step step, uint32_t now_ms) {
     step_ = step;
@@ -27,6 +28,9 @@ void finish(bool done, bool stopped) {
     const Step at = step_;
     actuator::stop();
     tracks::stop();
+    if (at == Step::TURN) {
+        tracks::reset_counts();  // a turn is no path to reverse along (D041)
+    }
     step_ = done ? Step::DONE : Step::ABORTED;
     Serial.print(F("cycle,"));
     if (done) {
@@ -37,14 +41,42 @@ void finish(bool done, bool stopped) {
         Serial.print(',');
         Serial.println(actuator::feedback_raw());
     }
-    // A cycle that fails shows Sad (proposed in D030); `stop` or `en 0` shows Neutral.
+    // A cycle that fails shows Sad (proposed in D030); `stop` or `en 0` shows Neutral, and so does
+    // a completed turn (D041).
     Emotion face = Emotion::SAD;
-    if (done) {
-        face = Emotion::HAPPY;
-    } else if (stopped) {
+    if (stopped || (done && at == Step::TURN)) {
         face = Emotion::NEUTRAL;
+    } else if (done) {
+        face = Emotion::HAPPY;
     }
     display::show_face(face);
+}
+
+// Turns in place until both tracks together have gone turn_counts_, so their mean has gone half
+// of it. The tracks run in opposite directions, so the difference of the counts is that sum.
+// Both tracks stop together.
+void update_turn(uint32_t in_step_ms) {
+    // abs() is a macro in the Arduino core (Arduino.h), so the counts are read once.
+    const int32_t sum = tracks::counts(Side::RIGHT) - tracks::counts(Side::LEFT);
+    if (abs(sum) >= turn_counts_) {
+        finish(true, false);
+    } else if (in_step_ms > config::TURN_MAX_MS ||
+               tracks::turn(turn_duty_, config::TRACK_LEASE_MS) == 0) {
+        finish(false, false);
+    }
+}
+
+// The refusals shared by start() and turn(), each with its message.
+bool may_start() {
+    if (dump_cycle::active() || edge_approach::active()) {
+        Serial.println(F("refused: a run is active, `stop` first"));
+        return false;
+    }
+    if (!tracks::driver_enabled()) {
+        Serial.println(F("refused: drivers off, `en 1` first"));
+        return false;
+    }
+    return true;
 }
 
 // Moves the actuator toward `target_raw` with a lease, like the tracks in the edge approach.
@@ -62,18 +94,17 @@ bool move_actuator(actuator::Motion motion, uint16_t target_raw, uint32_t in_ste
     return false;
 }
 
-// Reverses both tracks until the first has gone back BACK_AWAY_COUNTS, then stops both, so one
-// track never has to turn the robot about the other, braked track (D037). A refused reverse,
-// back at the start of the path (safety::reverse_allowed()), also ends the back-away.
+// Reverses both tracks along the path of the approach. The first refused reverse, when that
+// track is back at the start of the path (safety::reverse_allowed()), stops both, so one track
+// never has to turn the robot about the other, braked track (D037, D040).
 void update_back_away(uint32_t in_step_ms) {
     if (in_step_ms > config::BACK_AWAY_MAX_MS) {
         finish(false, false);
         return;
     }
     for (size_t i = 0; i < 2; ++i) {
-        const Side side = static_cast<Side>(i);
-        if (back_from_[i] - tracks::counts(side) >= config::BACK_AWAY_COUNTS ||
-            tracks::run(side, -config::BACK_AWAY_DUTY_PCT, config::TRACK_LEASE_MS) == 0) {
+        if (tracks::run(static_cast<Side>(i), -config::BACK_AWAY_DUTY_PCT,
+                        config::TRACK_LEASE_MS) == 0) {
             finish(true, false);  // stops both tracks
             return;
         }
@@ -85,17 +116,29 @@ void update_back_away(uint32_t in_step_ms) {
 namespace dump_cycle {
 
 bool start() {
-    if (active() || edge_approach::active()) {
-        Serial.println(F("refused: a run is active, `stop` first"));
-        return false;
-    }
-    if (!tracks::driver_enabled()) {
-        Serial.println(F("refused: drivers off, `en 1` first"));
+    if (!may_start()) {
         return false;
     }
     Serial.println(F("cycle,start"));
     servos::set_pulse_us(ServoId::BRUSH, config::BRUSH_DOWN_US);
     enter(Step::BRUSH_DOWN, millis());
+    return true;
+}
+
+bool turn(int16_t degrees) {
+    if (!may_start()) {
+        return false;
+    }
+    Serial.println(F("cycle,turn"));
+    tracks::stop();  // the draw below blocks the loop, so nothing may be moving
+    display::show_face(Emotion::SURPRISED);
+    tracks::reset_counts();
+    turn_duty_ = degrees > 0 ? config::TURN_DUTY_PCT : -config::TURN_DUTY_PCT;
+    // Both tracks together: 2 * |degrees| * TURN_COUNTS_PER_REV / 360. Unsigned math reuses the
+    // helpers that Serial.print() already links (libgcc).
+    turn_counts_ = static_cast<int32_t>(static_cast<uint32_t>(abs(degrees)) *
+                                        config::TURN_COUNTS_PER_REV / 180u);
+    enter(Step::TURN, millis());
     return true;
 }
 
@@ -157,13 +200,14 @@ void update(uint32_t now_ms) {
             break;
         case Step::BRUSH_UP:
             if (in_step_ms >= config::BRUSH_SETTLE_MS) {
-                back_from_[0] = tracks::counts(Side::LEFT);
-                back_from_[1] = tracks::counts(Side::RIGHT);
                 enter(Step::BACK_AWAY, now_ms);
             }
             break;
         case Step::BACK_AWAY:
             update_back_away(in_step_ms);
+            break;
+        case Step::TURN:
+            update_turn(in_step_ms);
             break;
         default:
             break;
