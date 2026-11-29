@@ -1881,6 +1881,9 @@ All values are in `firmware/include/config.h`, with their sources.
     - the firmware restarts a sensor only while nothing moves (D026)
     - the reverse of the back-away does not need the sensors
   - **The worst case so far** would be a sensor still restarting at the next `start`. The approach would then be refused, and the cycle would end with Sad.
+- **Part 1 goals, observed in the dump cycles** (Martin, reported 2026-11-29, no log):
+  - **No tipping:** with the brush pushed out over the edge, both tracks stayed flat on the table. Since D032, that push is the worst pose. A CAD check of the center of gravity with real masses (`CLAUDE.md`) is not recorded.
+  - **Brush contact:** at 1270 µs, the brush touches the table along its full width. At 1450 µs, it clears the table.
 
 ## D035: Edge threshold raised from 75 to 100 mm
 
@@ -2184,6 +2187,7 @@ Option 2:
   - **`start` cycles:** two ended with `cycle,done` at 70 % (D042 check 1, and the cycle before experiment 004 run 3). No logs of the cycles themselves.
   - **End counts of the second back-away:** 2 (left) and −1 (right), the first line of `data/004-turn-calibration/2026-11-29_90-turn-360-1296.log`. The right went one count past 0: the reverse rule is checked once per 5 ms tick, so an edge can come after the last check. One count is about 0.7 mm.
   - **Where the robot ends relative to the start mark:** not measured. In `start`, `turn 90`, `start`, the robot cleaned both parts of the table without being moved by hand (D041).
+  - **Part 1 mobility goal, 1 m forward and 1 m back along a taped line:** not tested (Martin, 2026-11-29). The dump cycle drives about 20 cm, from the start mark to the edge.
 
 ## D041: `turn <deg>`: turn in place without the edge gate
 
