@@ -82,7 +82,8 @@ connectors:
     notes: |
       Feeds servo V+, J10/J11 (sheet 01),
       U2/U3 VCC1 with C1/C3, and U2 VCC2
-      with C2 (sheet 02, D021)
+      with C2 (sheet 02, D021).
+      C1-C3 not fitted (D026)
 
   LAPTOP:
     style: simple

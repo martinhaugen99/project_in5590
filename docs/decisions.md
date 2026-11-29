@@ -1316,6 +1316,7 @@ Options 1 and 2. Option 3 only if faults remain after the rewiring.
   - The motor capacitors, the bulk capacitor and the ground point are not drawn yet.
   - Update sheets 02 and 03 once Yuki confirms what he fitted.
   - C1–C4 and R4–R9 are already on sheet 02.
+  - **Status (Martin, 2026-11-29):** C1–C4 and R4–R9 are still not fitted on the demo robot, and no capacitors were fitted for the demo (D034). Sheets 02 and 03 mark them as not fitted. R2 alone turns the drivers off when the USB cable comes loose, and the USB checks of the test ladder passed with it (`README.md`).
 - **Scope test, before and after each hardware fix:**
   - Setup: tracks off the ground, `drive B 50 2000`.
   - Probe ground on the Leonardo GND. CH1 on SDA at the Leonardo. CH2 on the GND pin of one sensor board.

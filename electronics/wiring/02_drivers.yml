@@ -1,5 +1,7 @@
 # Sheet 02: Arduino Leonardo to both L293D chips, track motors, linear actuator and the
 # enable and pull-down resistors (D015, D020, D021).
+# Not fitted on the demo robot (Martin, 2026-11-29, D026): the pull-downs R4-R9 and the
+# bypass capacitors C1-C4. They stay drawn as the planned design.
 # Render: uv run wireviz -f s electronics/wiring/02_drivers.yml
 # Rules and color convention: .claude/skills/wiring-diagram/SKILL.md
 # Layout: rails, buses and the Leonardo on the left, resistors and drivers in the middle,
@@ -67,6 +69,8 @@ connectors:
     notes: |
       One 10 kOhm resistor from each driver input to GND.
       They hold the inputs low if the USB cable comes loose.
+      NOT FITTED on the demo robot (2026-11-29, D026):
+      R2 alone turns the drivers off.
 
   U2:
     type: TI L293DNE, track motors
@@ -77,7 +81,8 @@ connectors:
       both on +5V_SERVO, 5.2 V (D021).
       Inputs: VIH min 2.3 V, driven at 5 V by the Leonardo.
       600 mA per channel. Pins 4, 5, 12, 13: ground and heat sink.
-      Bypass: C1 at VCC1, C2 at VCC2 (section 10).
+      Bypass: C1 at VCC1, C2 at VCC2 (section 10),
+      not fitted (D026).
 
   U3:
     type: TI L293DNE, linear actuator
@@ -86,31 +91,40 @@ connectors:
     notes: |
       Channels 3 and 4 unused: 3,4EN, 3A and 4A tied to GND,
       3Y and 4Y not connected.
-      Bypass: C3 at VCC1, C4 at VCC2 (section 10).
+      Bypass: C3 at VCC1, C4 at VCC2 (section 10),
+      not fitted (D026).
 
   C1:
     type: Capacitor 0.1 uF, 50 V ceramic
     subtype: U2 VCC1 bypass
     pins: [1, 2]
-    notes: Solder at U2 pins 16 and 13
+    notes: |
+      Solder at U2 pins 16 and 13.
+      NOT FITTED (2026-11-29, D026)
 
   C2:
     type: Capacitor 0.1 uF, 50 V ceramic
     subtype: U2 VCC2 bypass
     pins: [1, 2]
-    notes: Solder at U2 pins 8 and 5
+    notes: |
+      Solder at U2 pins 8 and 5.
+      NOT FITTED (2026-11-29, D026)
 
   C3:
     type: Capacitor 0.1 uF, 50 V ceramic
     subtype: U3 VCC1 bypass
     pins: [1, 2]
-    notes: Solder at U3 pins 16 and 13
+    notes: |
+      Solder at U3 pins 16 and 13.
+      NOT FITTED (2026-11-29, D026)
 
   C4:
     type: Capacitor 0.1 uF, 50 V ceramic
     subtype: U3 VCC2 bypass
     pins: [1, 2]
-    notes: Solder at U3 pins 8 and 5
+    notes: |
+      Solder at U3 pins 8 and 5.
+      NOT FITTED (2026-11-29, D026)
 
   J4:
     type: DAGU DG01D motor, left track
