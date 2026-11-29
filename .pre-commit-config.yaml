@@ -15,6 +15,9 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: ["--maxkb=3000"] # docs/figures/archive/archive-sketch.png is 2.3 MB
+        # The dump-cycle GIF for the README is about 11.4 MB at 480 px and 12 fps
+        # (Martin, 2026-11-29). Every other file keeps the 3000 KB limit.
+        exclude: ^docs/figures/dump_cycle\.gif$
 
   # Local hooks run the tool versions pinned in uv.lock.
   - repo: local
