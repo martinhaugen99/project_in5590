@@ -174,14 +174,14 @@ Import sorting is part of `uv run ruff check --fix .` (rule `I`). The global `uv
 - Reverse is allowed only while the track's encoder count since the start of the approach is above 0 (D034).
 - The one recorded exception to the three rules above is `turn <deg>` (D041): it turns the robot in place without the edge gate, the brush-down rule and the reverse rule, since Martin sends it only with the robot on the table, clear of every edge. It keeps the brush interlock, the speed cap, the lease and the watchdog, and the bypass ends at every `tracks::stop()`. No other command may skip these rules.
 - The arms are removed for the demo, and the arm servo is unplugged from J11 (D032). `servo bucket` is still in the firmware: do not use it. The arm rules for later are in D030.
-- If the USB cable comes loose, pull-down resistors on the driver inputs stop the motors.
+- If the USB cable comes loose, R2 pulls MOTOR_ENABLE low, so both driver chips turn off and the motors stop. The input pull-downs R4–R9 on sheet 02 are not fitted on the demo robot (D026).
 
 ### Inter-board protocol (only if there are two processors, for example when the Could camera on a Raspberry Pi 5 is added)
 - Framed with a checksum and versioned from day one (a `HELLO` message carrying the protocol version).
 - Message definitions live in a single source shared or generated for both sides, never in hand-maintained copies. Include a host-side test.
 
 ### Display & emotions
-- The behavior layer sets one state from a single shared enum (the seven states in D009), and the renderer draws it. Rendering never blocks the control loop.
+- The behavior layer sets one state from a single shared enum (the seven states in D009), and the renderer draws it. Rendering never delays the edge check while anything moves. On the Leonardo a face draw blocks the loop for at least 154 ms (D020), so the firmware draws only while nothing moves, and the motor watchdog stops a track if a draw comes during `drive` (D023, D024, D039).
 - The face alone shows the state, since the arms are removed for the demo (D032). The arm poses and animations for later are in D030.
 
 ### Code style
@@ -228,7 +228,7 @@ Early development: no backward-compatibility shims, no deprecated code kept arou
 - Add tests alongside changes in behavior.
 - SolidWorks files (`.SLDPRT`, `.SLDASM`, `.SLDDRW`) are in Git LFS as lockable files (D011). Lock a file before editing it, and push before unlocking it (`cad/README.md`). STL, 3MF and STEP files stay in plain git.
 - Pre-commit hooks (`.pre-commit-config.yaml`):
-  - From `pre-commit-hooks`: trailing whitespace, end of file, YAML/TOML syntax, merge conflicts, private keys, and files larger than 3000 KB. The trailing-whitespace and end-of-file hooks skip `cad/`, and the size check skips files in Git LFS.
+  - From `pre-commit-hooks`: trailing whitespace, end of file, YAML/TOML syntax, merge conflicts, private keys, and files larger than 3000 KB. The trailing-whitespace and end-of-file hooks skip `cad/`, and the size check skips files in Git LFS and `docs/figures/dump_cycle.gif`, the README GIF (Martin, 2026-11-29).
   - Local hooks: `uv lock --check`, ruff check, ruff format, mypy, and clang-format for `firmware/`. These run through `uv run` with the versions in `uv.lock`.
   - Do not bypass the hooks with `--no-verify`.
 
