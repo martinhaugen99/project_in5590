@@ -16,13 +16,13 @@ Which approach duty stops the brush 16–18 mm before the table edge, so that th
 
 - **Robot:** the same as experiment 001.
   - Arms removed, arm servo unplugged (D032).
-  - The brush down (`servo brush 1500`), and the actuator fully retracted.
+  - The brush down, and the actuator fully retracted. The 50–70 % runs (from 001) used `servo brush 1500`, the old horn position. The brush was moved on the servo horn on 2026-11-28, so the 72, 80 and 90 % runs used `servo brush 1270` (D034, Martin).
   - The 12 V adapter connected, also when you flash (D029).
 - **Firmware:** flash the build with the speed cap at 100 % (D033). The edge gate still stops each track when its sensor stops seeing the table.
 - **Controller:** `approach [duty]` (D023). Each track stops for good when its sensor stops seeing the table, so the robot squares up on its own.
 - **Tuned:** the approach duty.
   - 50, 60 and 70 % are done (from 001).
-  - Next: 80, 90 and 100 %, in that order, then finer steps around the target.
+  - Then 80 and 90 % (100 % skipped), and 72 % as the finer step around the target (see Result).
 - **Safety:** keep the catch below the edge for the faster runs, and a hand at the cut-off switch. `stop` ends a run at once.
 - **Geometry:** the brush sits about 49 mm ahead of the track fronts (001, Part B: gap plus brush value). At the target, the track gaps are about 66 mm.
 

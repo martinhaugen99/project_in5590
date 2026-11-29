@@ -26,6 +26,7 @@ PLA for all except tracks
 - track idler screw(x2): 100% infill
 - track sprocket drive(x2): 60% infill
 - track sprocket idler(x2): 60% infill
+- track round (`track_round.STL`): settings not recorded
 - track(x2, tpu): printed by the lab engineer on a printer we do not know. Settings from his slicer screenshot (`track_tpu_settings.png`):
   - process preset: "0.18mm Standard @BBL X1C 0.6 nozzle", which suggests a Bambu Lab X1 Carbon with a 0.6 mm nozzle (not confirmed)
   - material: TPU 85A
@@ -55,5 +56,7 @@ PLA for all except tracks
 - coupling servo linear actuator extended: 100% infill
 - edge sensor mount: 40% infill
 - guide rail: 40% infill
-- mirrord edge sensor mount: 40% infill
+- guide rail slot (`guide_rail_slot.STL`): settings not recorded
+- edge sensor mount left (`edge_sensor_mount_left.STL`): settings not recorded
+- mirrored edge sensor mount: 40% infill
 - servo mount brush: 40% infill

@@ -1,6 +1,6 @@
 # 001: Edge calibration
 
-- **Status:** Done (2026-11-27). Part A run 3 and Part B pass.
+- **Status:** Done (2026-11-27). Part A run 3 and Part B pass. Part A runs 4–7 (2026-11-28) check the readings again with the brush at 1270 µs, new sensor cables and the 100 mm threshold (D034, D035).
 - **Decision:** D023 (edge gate and edge approach). README test ladder, step 3
 - **Run by:** Martin
 - **Date:** 2026-11-27

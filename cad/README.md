@@ -22,7 +22,9 @@ cad/
 └── step/                    # STEP export of the top assembly at each milestone: mats_v0.step, ...
 ```
 
-Print files go in `print/<part name>/`: the `.3mf` file and a `settings.md` with printer, material, nozzle, layer height, infill, orientation, supports and tested clearances.
+`layout.SLDPRT` and `step/` are not in the repository (2026-11-29).
+
+Print files go in `print/<module>/` as STL files. The print settings of every part are in `print/print_params.md`.
 
 ## Owners
 
@@ -138,3 +140,8 @@ git lfs unlock mats.SLDASM body/*.SLDPRT body/*.SLDASM brush_arm/*.SLDPRT brush_
 - **Edge sensor mount**: good
 - **Guide rail**: good
 - **Servo mount**: good
+
+### Purchased
+
+- **Microcontroller:** the vendor model is still the Arduino Nano ESP32 (`purchased/microcontroller_nano_esp32.SLDPRT`). The robot uses an Arduino Leonardo since D020.
+- **IMU:** `purchased/imu_openlog_artemis.SLDPRT` and `body/imu.SLDPRT` model the IMU, which was dropped in D020.
